@@ -100,7 +100,7 @@ Validation_loss=0.0005967800971120596
 
 This version uses again the same strucure as the V3 from iteration 2, to check whether the different structure of the CNN improoved generalisation performance or whether it was related to the normalisation changes as well as the larger dataset.
 
-Training is as fast as in the iter.2 while it tends to behave almost equally to the iter.2. A minimum validation much lower than before is observed with the new dataset (both size and new normalisation), with validation losses below 0.007 as mean 
+Training is as fast as in the iter.2 while it tends to behave almost equally to the iter.2. A minimum validation much lower than before is observed with the new dataset (both size and new normalisation), with validation losses below 0.007 as mean. At 5000 epochs.
 
 ```ruby
 image_size=128 #square images considered (imagesize x imageize)
@@ -137,7 +137,7 @@ kenel size is also increased slightly to allow for better resolution filters (wh
 
 Also maxpooling dimension is chosen to improove the span of the second-layer kernel, to be able to determine less localised features.
 
-Poor performance seen, minimum loss of around 0.01...
+Poor performance seen, minimum loss of around 0.001... Appears that the model underfits the data even for 4000 epochs. Maybe due to the max_pooling remooving too much detail once fed into the deep layers.
 
 ```ruby
 image_size=128 #square images considered (imagesize x imageize)
@@ -147,7 +147,7 @@ n_in_channels=2 #Images taken as input onto the CNN
 #Below the channels per layer
 
 #Layer 1
-n_indiv_channels_c1=8 ; n_indiv_channels_c2=32 
+n_indiv_channels_c1=16 ; n_indiv_channels_c2=32 
 kernel_c1= 8           ; kernel_c2= 8
 max_pool_1=4
 #Layer2
@@ -171,6 +171,9 @@ learning_rate=0.0001
 Read a bit more about CNN training
 https://github.com/Saibhossain/pytorch-foundations-and-projects/blob/main/Visualizing_and_interpreting.ipynb
 https://arxiv.org/abs/1512.03385 -- Resnet achitecture nice to know bout for similarlty sized samples
-
-
+https://towardsdatascience.com/batch-norm-explained-visually-how-it-works-and-why-neural-networks-need-it-b18919692739/
+https://medium.com/@vishnuam/dropout-in-convolutional-neural-networks-cnn-422a4a17da41
+https://medium.com/@bdhuma/which-pooling-method-is-better-maxpooling-vs-minpooling-vs-average-pooling-95fb03f45a9
+https://blog.gopenai.com/understanding-the-dying-relu-problem-and-its-variants-in-neural-networks-e94200fbc117?gi=dd2f82b1b14a
+https://web.stanford.edu/~nanbhas/blog/forward-hooks-pytorch/
 
