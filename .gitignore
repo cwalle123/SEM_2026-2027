@@ -198,3 +198,4 @@ ConvolutionalNeural_Net_Iter.3/Trained_Models/CNN_iteration_3_v2_9/Feature_maps/
 ConvolutionalNeural_Net_Iter.6/Trained_Models/CNN_iteration_6_v1_9/Analysis/CNN_iteration_6_v1_9_valanalysis.png
 ConvolutionalNeural_Net_Iter.6/Trained_Models/CNN_iteration_6_v1_9/Analysis/Plots_training.png
 ConvolutionalNeural_Net_Iter.5/.vscode/settings.json
+PSF_from_Image/Data (V2 format)/*.npz
