@@ -45,7 +45,7 @@ class CNN(torch.nn.Module):
 ## Iter. 6 V1
 
 As of 3-12-2026 it has been trained to a validation error of 0.00048 after about 5.5k epochs and 10 hours of training. The structure is defined as sutch:
-
+It is though that limitations as of now are not due to model complexity but rather resolution llimits, will analyse other higher resolutions PSFs  proove this right For the next versions
 
 ```ruby
 
