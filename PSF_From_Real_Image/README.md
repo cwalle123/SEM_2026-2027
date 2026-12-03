@@ -1,6 +1,8 @@
-# Get sample and image
+# PSF from real image
 
-Simulates a **known sample** (a liquid nanodroplet on a flat substrate) and its **SEM images** in overfocus and underfocus,
+Getting the PSF of the probe from an SEM image of a known sample.
+
+The simulation part makes a **known sample** (a liquid nanodroplet on a flat substrate) and its **SEM images** in overfocus and underfocus,
 made with a random aberrated probe from [`PSF_from_Image`](../PSF_from_Image). Because both the sample and the aberration
 vector are known exactly, the result can be used to test methods that determine the PSF from an image.
 
@@ -11,6 +13,7 @@ vector are known exactly, the result can be used to test methods that determine 
 | `sem_image.py` | **Main file.** Random probe (drawn like the CNN training data) → SEM images of the sample in overfocus and underfocus, plotted next to the real sample and saved with the aberration vector. Also holds the image formation (`simulate`) and the probe |
 | `sample.py`    | The sample: exact droplet shape (`Droplet`, a spherical cap) and a simple 3-D matplotlib plot (`make_droplet`, `plot_droplet`) |
 | `validate.py`  | Numerical checks against exact results                                                                            |
+| `Extract_PSF.py` | Estimates the PSF from a reference (sample) image and a measured SEM image by regularised Fourier deconvolution: `H = I·S* / (|S|² + ε)` |
 | `Data/`        | Output folder for the saved image pairs                                                                           |
 
 Needs `numpy`, `scipy` and `matplotlib`, the same as `PSF_from_Image`.
