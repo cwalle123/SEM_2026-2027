@@ -1,6 +1,7 @@
 
 PSF_from_Image/Data/*.npz
 Data/*.npz
+get_sample_and_image/Data/*.npz
 PDF_from_Image/Data (V2 format)/*.npz
 ConvolutionalNeural_Net_Iter.3/Trained_Models/**/*.pth
 ConvolutionalNeural_Net_Iter.3/Trained_Models/**/*.npz
