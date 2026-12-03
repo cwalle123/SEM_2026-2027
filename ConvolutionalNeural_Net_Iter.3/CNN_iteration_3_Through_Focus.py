@@ -20,35 +20,33 @@ import generate_psf_dataset_NEW as psf_gen #Same generator that made the dataset
 #####Main parameters###########################################################################################
 
 n_predicted_coeffs=9 #Dimensionality of the output vector (for now this is either 3,7 or 9)
-model_name=f"CNN_iteration_3_v1_{n_predicted_coeffs}"
+model_name=f"CNN_iteration_3_v4_{n_predicted_coeffs}"
 file_name="psf_9coef_A1-B2-A2-C3-A3_n3000.npz" #name of the dataset you want to load
 data_folder= f'{Base_Directory}/PSF_from_Image/Data (V2 format)'
 indices_of_interest=[0,1] #Selects the images of onterest taken of the same PSF for training and evalutaion from that
 
-###Dataset generation related
-
-training_set_fraction=0.8
-validation_set_fraction=0.2
-learning_rate=0.0001
 
 
 ###Functionalities
 
-train=False #To determine weights and saves the parameters
-evaluation_mode=True #Loads parameters and used for model inference
-dataset_analysis_mode=False #Used for evaluation of the dataset fed into the CNN
-valanalysis=True
+train=True #To determine weights and saves the parameters
+evaluation_mode=False #Loads parameters and used for model inference
 
+#Related to any analysis, all saved in the treined CNN analysis folder
+dataset_analysis_mode=False #Used for evaluation of the dataset fed into the CNN
+CNN_analysis_mode=False #Used to analise feature maps of the CNN and receptive field study
+valanalysis=False
+lossplot= False
 ###Validation analyis quick inputs
 
 autosave=True #keeps images
-singleanalysis=True #For a single aberration vector to check
+singleanalysis=False #For a single aberration vector to check
 
-a1r = 0;      a1i = 0;            # astigmatism            (e-8)
-b2r = 0;      b2i = 0;            # coma                   (e-6)
-a2r = 1e-6;  a2i = 1e-6;          # 3-fold astigmatism     (e-6)
-c3  = 0e-3                        # spherical aberration   (e-3)
-a3r = 0e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
+a1r = 20e-8;      a1i = 0;            # astigmatism            (e-8)
+b2r = 2e-6;      b2i = 0;            # coma                   (e-6)
+a2r = 3e-6;  a2i = 1e-6;          # 3-fold astigmatism     (e-6)
+c3  = 3e-3                        # spherical aberration   (e-3)
+a3r = 200e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
 
 validation_analysis_vector=np.array([a1r, a1i, b2r, b2i, a2r, a2i, c3, a3r, a3i]) #Same structure as the PSF analysis
 
@@ -59,25 +57,30 @@ image_size=128 #square images considered (imagesize x imageize)
 n_in_channels=2 #Images taken as input onto the CNN
 
 
-#Below the channels per each parallel pipeline (depthwise convolution)---
-
 #Layer 1
-n_indiv_channels_c1=32 ; n_indiv_channels_c2=32 
+n_indiv_channels_c1=16 ; n_indiv_channels_c2=32 
 kernel_c1= 4           ; kernel_c2= 8
 max_pool_1=2
 #Layer2
-n_indiv_channels_c3=32 ; n_indiv_channels_c4=32
-kernel_c3= 4           ;    kernel_c4= 4 
+n_indiv_channels_c3=32 ; n_indiv_channels_c4=16
+kernel_c3= 4           ;    kernel_c4= 4
 max_pool_2=2
 #Dense layers
 p_dropout=0.2
 n_neurons=1000
 
+#Dataset generation related
+
+n_batch=400 #Determines minibatch size (number of samples the CNN runs over in one epoch), neeeds to be smaller than the traininig set.
+training_set_fraction=0.8
+validation_set_fraction=0.2
+learning_rate=0.0001
+
+
 #####Other###########################################################################################
 
 n_datapoints_plotting = 100 #Number of datapoints used for plotting in total
 n_display=10#epochs between prints of losses display
-n_batch=400 #Determines minibatch size (number of samples the CNN runs over in one epoch), neeeds to be smaller than the traininig set.
 n_lowpass=15000000 #Window used for early validation stop whether the general tendency is to increase or decrease despite noise
 n_save=100 #Epochs per save made
 n_epochs=5000
@@ -91,19 +94,33 @@ n_epochs=5000
 #CNN class definition, for this case grouped convolution is used
 class CNN(torch.nn.Module):
     def __init__(self):
-
         super(CNN,self).__init__()
-        self.conv_pass_1=torch.nn.Sequential(torch.nn.Conv2d(n_in_channels,n_indiv_channels_c1,kernel_c1,padding="same"),torch.nn.Conv2d(n_indiv_channels_c1,n_indiv_channels_c2,kernel_c2,padding="same"),torch.nn.MaxPool2d(max_pool_1))
-        self.conv_pass_2=torch.nn.Sequential(torch.nn.Conv2d(n_indiv_channels_c2,n_indiv_channels_c3,kernel_c3,padding="same"),torch.nn.Conv2d(n_indiv_channels_c3,n_indiv_channels_c4,kernel_c4,padding="same"),torch.nn.MaxPool2d(max_pool_2))
-        self.dense=torch.nn.Sequential(torch.nn.Flatten(),torch.nn.Dropout(p=p_dropout),torch.nn.Linear(int(n_indiv_channels_c4*((image_size*image_size)/(max_pool_2**2*max_pool_1**2))),n_neurons),torch.nn.ReLU(),torch.nn.Linear(n_neurons,n_predicted_coeffs)) #All follows from max pooling reaulting size and number of channels
+
+        
+        self.conv_pass_1=torch.nn.Sequential(torch.nn.Conv2d(n_in_channels,n_indiv_channels_c1,kernel_c1,padding="same"),torch.nn.ReLU(),torch.nn.Conv2d(n_indiv_channels_c1,n_indiv_channels_c2,kernel_c2,padding="same"),torch.nn.ReLU(),torch.nn.MaxPool2d(max_pool_1))
+                
+        self.conv_pass_2=torch.nn.Sequential(torch.nn.Conv2d(n_indiv_channels_c2,n_indiv_channels_c3,kernel_c3,padding="same"),torch.nn.ReLU(),torch.nn.Conv2d(n_indiv_channels_c3,n_indiv_channels_c4,kernel_c4,padding="same"),torch.nn.ReLU(),torch.nn.MaxPool2d(max_pool_2))
     
+        self.dense=torch.nn.Sequential(torch.nn.Flatten(),torch.nn.Dropout(p=p_dropout),torch.nn.Linear(int(n_indiv_channels_c4*((image_size*image_size)/(max_pool_2**2*max_pool_1**2))),n_neurons),torch.nn.ReLU(),torch.nn.Linear(n_neurons,n_predicted_coeffs)) #All follows from max pooling reaulting size and number of channels
+        
+    
+
     def forward(self,x):
 
         #For forward pass
         x=self.conv_pass_1(x)
         x=self.conv_pass_2(x)
         x=self.dense(x)
-        return x 
+        return x
+    
+    def partial_output(self,x):#this function is only defined to check feature maps extracted from the CNN once trained, avoinds undoing other shennanigans
+
+        temp=self.conv_pass_1[0](x) #For first layer 
+        temp=self.conv_pass_1[1](temp) #The relu part
+        #temp=self.conv_pass_1[2](temp) 
+        #temp=self.conv_pass_1[3](temp) #Second feature map 
+
+        return temp #This is what we want
     
     
 #Misc definitions for generating PSF
@@ -310,6 +327,15 @@ if evaluation_mode:
     model.eval() #Evaluation mode, dropout set to zero now
 
 
+    #Condition for creating directory for analysis datasets
+
+    exists=os.path.isdir(f"{Base_Directory}/ConvolutionalNeural_Net_Iter.3/Trained_Models/{model_name}/Analysis")
+    if not exists:
+        print("An analysis folder does not exist yet for this model, creating a new one...")
+        os.makedirs(f"{Base_Directory}/ConvolutionalNeural_Net_Iter.3/Trained_Models/{model_name}/Analysis")#Create folder for  saving analysis corresponding o that model there (more organised)
+        print(f"Created analysis directory for {model_name}")
+
+
     ranges=model_data["ranges"] #use to scale the outputs as the network as trained on normalised labels for unbiased training
     sigma=model_data["images_std"] #For scaling the input
     
@@ -332,7 +358,7 @@ if evaluation_mode:
         out=labels_to_meters(model(input),ranges) #Predicted labels back to meters: labels * (high - low)
         ref=labels_to_meters(vectors[imidx:],ranges) #The validation labels (same samples as the input above)
 
-        
+        #print(vectors)
         relative_error=(out-ref)/ref #% Note the size of this, it will be (datasetsize-imidx,Ncoeffs)
         relative_error=relative_error.detach().numpy()
         mean_relative_error=np.mean(relative_error,axis=0)
@@ -346,16 +372,13 @@ if evaluation_mode:
         plt.plot(range(np.shape(relative_error)[0]),np.mean(relative_error,axis=1))
         plt.xlabel("Sample index")
         plt.ylabel("Mean of relative error vector")
-        
+      
+        plt.savefig(f'ConvolutionalNeural_Net_Iter.3/Trained_Models/{model_name}/Analysis/{model_name}_valanalysis.png')
         plt.show()
-
+     
 
     if singleanalysis:
 
-
-    
-        ###Analysis of single PSF's performance by the CNN
-        os.makedirs(f"{Base_Directory}/ConvolutionalNeural_Net_Iter.3/Analysis",exist_ok=True) 
 
 
         input=make_cnn_input(validation_analysis_vector) #Size should be correct, (1,2,128,128) for the resolutions studied
@@ -369,8 +392,8 @@ if evaluation_mode:
         err_image=np.abs(input-reconstruction)
     
         
-
         #Plotting results nicely
+
         np.set_printoptions(linewidth=100,formatter={"float": lambda x: f"{x:.2e}"})
         vector_values_labels=np.array(["A1r", "A1i", "B2r", "B2i", "A2r", "A2i", "C3", "A3r", "A3i"])
         x=np.array(range(len(vector_values_labels)))
@@ -394,17 +417,15 @@ if evaluation_mode:
         #plt.bar(x-0.1,relative_error,width=0.2)
         
         plt.bar(x,(out-ref)/ref*100,width=0.2)
-        #plt.bar(x,ref/ref)
         plt.ylabel("Relative error [%]")
-    
-        plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.3/Analysis/{model_name}_{validation_analysis_vector}_1.png')
+        
+        plt.savefig(f'ConvolutionalNeural_Net_Iter.3/Analysis/{model_name}_{validation_analysis_vector}_1.png')
         plt.show()
         
-
         
         fig = plt.figure(figsize=(12, 8), layout="constrained") #Plot PSf as built VS real one and check out the redonsrtruction errors visually, both standarised!!
         fig.get_layout_engine().set(rect=(0, 0.12, 1, 0.88))
-        
+
 
         plt.subplot(231) # The recreated PSF
         plt.title("Recreated overfocus")
@@ -447,9 +468,37 @@ if evaluation_mode:
         fig.text(0.5, 0.04,
                 f"{'':6}{fmt_labels(vector_values_labels, width)}\n" f"Real. {fmt(ref, width)}\n" f"Pred. {fmt(out, width)}", ha="center", family="monospace", multialignment="left")
         
-        plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.3/Analysis/{model_name}_{validation_analysis_vector}_2.png')
+        plt.savefig(f'ConvolutionalNeural_Net_Iter.3/Analysis/{model_name}_{validation_analysis_vector}_2.png')
+    
         plt.show()
 
+    if CNN_analysis_mode: #This mode is used to print and see different layers of the CNN as well as other relevant plots
+
+        os.makedirs(f'ConvolutionalNeural_Net_Iter.3/Trained_Models/{model_name}/Feature_maps',exist_ok=True)
+        #Specific layer 
+        #For this analysis will use the forward_pass of the validation vector
+        x=make_cnn_input(validation_analysis_vector) #For the PSF given then will feed into the CNN
+        x=model.partial_output(x)
+        print(x.shape)
+        x=x.detach().numpy()
+
+        for i,channel in enumerate(x[0]): #will save all channels
+            print(i)
+            plt.imshow(channel,cmap="Greys")
+            plt.savefig(f'ConvolutionalNeural_Net_Iter.3/Trained_Models/{model_name}/Feature_maps/{model_name}_ch{i}.png')
+
+        #Receptive field
+
+    if lossplot: #Just here to make sure the plots for the CNN vs epoch are plotted
+        
+        losstrain=model_data["loss_train_arr"]
+        lossval=model_data["loss_validation_arr"]
+        l=len(losstrain)
+        plt.plot(range(l),lossval,label="Validation losses")
+        plt.plot(range(l),losstrain,label="Training losses")
+        plt.legend()
+        plt.savefig(f'ConvolutionalNeural_Net_Iter.3/Trained_Models/{model_name}/Analysis/Plots_training.png')
+        plt.show()
 
 
 

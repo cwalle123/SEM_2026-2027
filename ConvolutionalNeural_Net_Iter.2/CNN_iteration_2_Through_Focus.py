@@ -27,15 +27,15 @@ evaluation_mode=True #Loads parameters and used for model inference
 dataset_analysis_mode=False #Used for evaluation of the dataset fed into the CNN
 
 #Validation analyis quick inputs
-valanalysis=False
+valanalysis=True
 autosave=True #keeps images
 
 singleanalysis=True #For a single aberration vector to check
-a1r = 0;      a1i = 0;      # astigmatism            (e-8)
-b2r = 0;      b2i = 0;      # coma                   (e-6)
-a2r = 1e-6;  a2i = 1e-6;          # 3-fold astigmatism     (e-6)
-c3  = 0e-3                     # spherical aberration   (e-3)
-a3r = 0e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
+a1r = 0;      a1i = 0;            # astigmatism            (e-8)
+b2r = 0;      b2i = 0;            # coma                   (e-6)
+a2r = 0e-6;  a2i = 0e-6;          # 3-fold astigmatism     (e-6)
+c3  = 0e-3                        # spherical aberration   (e-3)
+a3r = 200e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
 
 validation_analysis_vector=np.array([a1r, a1i, b2r, b2i, a2r, a2i, c3, a3r, a3i]) #Same structure as the PSF analysis
 
@@ -284,16 +284,16 @@ if evaluation_mode:
     
         input=torch.Tensor.reshape(images[imidx:],(int(validation_set_fraction*dataset_size),n_in_channels,image_size,image_size)) #Proper conditioning for the CNN with the corresponding validation batch
         out=ranges[:,0]+(model(input)+1)/2*(ranges[:,1]-ranges[:,0]) #" to convert predicted labels back to meters: low + (labels + 1) / 2 * (high - low)"
-        ref=ranges[:,0]+(vectors[:imidx]+1)/2*(ranges[:,1]-ranges[:,0])
+        ref=ranges[:,0]+(vectors[imidx:]+1)/2*(ranges[:,1]-ranges[:,0])
 
         
-        relative_error=(out-ref)/ref*100 #% Note the size of this, it will be (datasetsize-imidx,Ncoeffs)
+        relative_error=(out-ref)/ref #% Note the size of this, it will be (datasetsize-imidx,Ncoeffs)
         relative_error=relative_error.detach().numpy()
         mean_relative_error=np.mean(relative_error,axis=0)
 
         plt.suptitle(f"{model_name}'s evaluation on validation set")
         plt.subplot(121)
-        plt.bar(np.array(["C1", "A1r", "A1i", "B2r", "B2i", "A2r", "A2i", "C3", "A3r", "A3i"]),mean_relative_error)
+        plt.bar(np.array(["A1r", "A1i", "B2r", "B2i", "A2r", "A2i", "C3", "A3r", "A3i"]),mean_relative_error)
         plt.ylabel("Mean relative eror")
         plt.subplot(122)
 
