@@ -1,90 +1,90 @@
-# Pipeline V1
+# Pipeline V1: sample → PSF → SEM images → PSF = I / S → CNN → aberration vector
 
-The whole process in one place: SEM images → PSF → CNN (iteration 6) → aberration vector, shown in a web page.
+One page that runs the whole chain of this repository and shows every step. Only existing code of the repository does the
+work; `main.py` glues it together and serves the page.
+
+## Run it
 
 ```
+pip install numpy scipy matplotlib pillow torch tqdm
 python Pipeline/V1/main.py
 ```
 
-This starts a small server on your own computer (`http://127.0.0.1:8765/`, nothing leaves the computer) and opens the page.
-Stop it with Ctrl+C. Opening `index.html` directly does not work: the page needs the server to run the Python code.
+A browser tab opens at `http://127.0.0.1:8765/` (the server only listens on this computer). Stop it with Ctrl+C.
+The first run takes about 15–25 s (the PSF generator is set up once); later runs about 10 s. No GPU is needed.
 
-## What the page does
+The CNN weights must be in `ConvolutionalNeural_Net_Iter.6/Trained_Models/CNN_iteration_6_v1_9/`:
+`CNN_iteration_6_v1_9.pth` (131 MB) and `model_data.npz`. They are not in git (`.gitignore`, and the `.pth` is over GitHub's
+100 MB limit); get them from the project OneDrive folder (see the top-level README).
 
-| You upload | What happens |
-|---|---|
-| nothing | The droplet set on the page (default 1 µm, 70°) is imaged with the aberration vector set on the page, then analysed. |
-| the sample | Your sample is imaged with the aberration vector set on the page, then analysed. |
-| sample + overfocus + underfocus | Your two SEM images are analysed. There is no true vector to compare with. |
+## Files
 
-Overfocus and underfocus images without a sample are refused, because PSF = I / S divides by the sample.
+```
+Pipeline/V1/
+  main.py       the pipeline (calls the repository code) and the local web server
+  index.html    the page
+  Samples/      every run saves its sample and SEM images here (see below)
+```
 
-The steps, all with the existing code of the repository:
+## What happens
 
-1. **Sample**: uploaded, or the droplet of `PSF_From_Real_Image/sample.py` (`sem_image.make_sample`).
-2. **SEM images**: uploaded, or `sem_image.image_of_sample`: image = sample ⊛ PSF for C1 = +5 µm and −5 µm.
-3. **PSF = I / S** (`Extract_PSF.extract_psf`) for each image, then the central 128 × 128 pixels (`sem_image.crop_psf`), scaled to sum 1.
-4. **CNN**: both PSFs, divided by `images_std` of the training set, go into `CNN_iteration_6_v1_9`. The output labels × (high − low) of the training bounds give the coefficients in metres.
-5. **Check**: the PSFs that the *predicted* vector gives (on the training grid) are compared with the PSFs that went into the CNN. This works for measured images too, where the true vector is unknown.
+| Step | What | Repository code |
+|---|---|---|
+| 1. Sample | A droplet (base diameter, contact angle), or an uploaded image | `PSF_From_Real_Image/sample.py` (`Droplet`), `sem_image.make_sample` |
+| 2. Aberration vector | **Example**: `validation_analysis_vector` of the CNN script. **Random**: drawn exactly like the training data (uniform in `aberration_bounds`) | `CNN_iteration_6_Through_Focus.py`, `sem_image.random_aberrations` |
+| 3. PSF + SEM images | PSF of the vector at C1 = +5 µm (overfocus) and −5 µm (underfocus); image = sample ⊛ PSF | `sem_image.image_of_sample` |
+| 4. PSF = I / S | Each image divided by the sample in the Fourier domain, central 128 × 128 px | `Extract_PSF.extract_psf`, `sem_image.crop_psf` |
+| 5. CNN | Both PSFs ÷ `images_std` of the training set → `CNN_iteration_6_v1_9` → coefficients in metres | `CNN`, `labels_to_meters` of `CNN_iteration_6_Through_Focus.py` |
+| 6. Check | Predicted vs true coefficients; the PSFs of the predicted vector vs the extracted PSFs | `make_cnn_input` of the CNN script |
 
-Files: `main.py` is the server, `pipeline.py` is the computation (`run()` can also be called from Python without the page), and `index.html` is the page.
+## The page
+
+- **Left (Setup):** pick the sample (Droplet or Upload image) and the aberration vector (Example or Random, "Draw again" for a new
+  random one), then **Run pipeline**.
+- **Middle:** one step at a time; flip with the arrows, the ← → keys or the tabs: 1 Sample · 2 True PSF · 3 SEM images ·
+  4 PSF = I / S · 5 CNN check. Over- and underfocus are shown side by side. All PSF steps share one colour scale per channel.
+- **Right:** every coefficient on a bar that spans its training range, the true value (ring) and the prediction (dot), with the
+  error as % of the training range (green < 2%, orange < 5%, red above). Plus the mean and largest error and the run time.
+
+Everything fits on one screen, no scrolling.
 
 ## Saved samples (`Samples/`)
 
-Every simulated run (no SEM images uploaded) saves its sample and both SEM images in `Samples/`, one folder per sample. They can be uploaded again later as sample + overfocus + underfocus.
-
 ```
 Samples/
-  droplet_d=1000nm_angle=70deg/                       droplet made on the page (diameter, contact angle)
-    sample.npy, sample.json                           the sample and where it came from
-    A1r=200nm_A1i=-100nm_..._A3i=-30um__over_C1=+5um.npy
-    A1r=200nm_A1i=-100nm_..._A3i=-30um__under_C1=-5um.npy
-    A1r=200nm_A1i=-100nm_..._A3i=-30um.json           the exact vector [m]
-    images/                                           the same sample and SEM images as 16-bit PNG
-      sample.png
-      A1r=200nm_A1i=-100nm_..._A3i=-30um__over_C1=+5um.png
-      A1r=200nm_A1i=-100nm_..._A3i=-30um__under_C1=-5um.png
-  uploaded_<file name>_<hash>/                        a sample you uploaded (hash of its pixels)
+  droplet_d=1000nm_angle=70deg/                     a droplet made on the page
+    sample.tif, sample.png
+    A1r=200nm_..._A3i=0um__over_C1=+5um.tif / .png  overfocus SEM image of that vector
+    A1r=200nm_..._A3i=0um__under_C1=-5um.tif / .png underfocus SEM image
+    A1r=200nm_..._A3i=0um.json                      exact true vector, the CNN prediction, the seed (random vectors), settings
+  uploaded_<file name>/                             a sample you uploaded
 ```
 
-- The file names give each non-zero coefficient in nm (A1), µm (B2, A2, A3) or mm (C3), rounded to 4 significant digits. A vector of all zeros is called `no_aberrations`. The `.json` next to the images holds the exact values.
-- Running the same sample and vector again overwrites the same files. A new vector adds two images to the sample's folder.
-- The files are `.npy` (float64, about 8 MB per 1024 × 1024 image), because plain I / S needs the full precision (see below). `.gitignore` keeps them out of git.
-- `images/` holds the same three as 16-bit greyscale PNG, to look at in any image viewer. All PNGs of one sample share one grey scale: 0 stays 0 and the brightest sample pixel is 65535 (`png_full_scale` in `sample.json`), so they can be compared with each other and uploaded with no offset between them. A sample uploaded as `images/sample.png` is recognised and keeps its folder.
-- **To analyse them again, upload the `.npy` files, not the PNGs.** The 16-bit rounding is enough to break plain I / S (see "Bit depth" below). Tested on the 800 nm, 60° droplet with the example vector: the `.npy` files give at most 2.7% error (of the training range) per coefficient, the PNGs give 3% to 100%.
-- Row 0 of the array is the top row of the PNG (how the page reads uploads back). The page draws row 0 at the bottom, so an image viewer shows the PNGs upside down compared with the page.
+- `.tif` is 32-bit float: the exact values, to load again (upload `sample.tif` as a sample and it goes back into its own folder).
+- `.png` is 16-bit, to look at: one grey scale per sample, 0 → 0 and the brightest sample pixel → 65535.
+- Row 0 of the array is the top row of the files; the page draws row 0 at the bottom (like the plots in the repository).
+- The file names are rounded to 4 digits; the `.json` holds the exact values. Running the same sample and vector again overwrites them.
 
-## Assumptions and things to consider
+## Assumptions
 
-### The images
-- **Pixel size is 2.7 nm.** This is the pixel of the CNN training PSFs (150 pm × 18 binning, read from `generate_psf_dataset_NEW.py`). The page cannot check it. With another pixel size, the PSF has the wrong scale and the CNN gives a wrong answer without warning. Real SEM images must be taken at this pixel size, or resampled to it first.
-- **Square, all three the same size, at least 128 px.** The simulated images are 1024 × 1024, a typical SEM frame (2.76 µm wide).
-- **The sample must be exactly what the SEM images show**: the same field of view, aligned to the pixel. Any shift or rotation between the sample and the images moves or smears the recovered PSF.
-- **Bit depth and noise matter a lot.** Plain I / S divides by the spectrum of the sample. Where that spectrum is small, rounding and noise are blown up. Measured on the default droplet, with all three images on one shared grey scale: 16-bit gives 3.9% mean error (of the training range), 12-bit gives 30%, and 8-bit fails completely. Use `.npy` or 16-bit `.tif`/`.png`. Never use 8-bit or `.jpg`.
-- **The same grey scale for all three images.** An offset (dark level) or a different gain between the sample and the images changes I / S. The PSF is scaled to sum 1 afterwards, so one overall gain drops out, but an offset does not.
-- **Colour images are averaged to grey.**
-- **Periodic edges.** The simulation and I / S both use FFTs, so the image wraps around at the edges. Real images do not wrap, so a bright feature at the edge of a real image adds artefacts. Keep the droplet away from the edges and the background even.
+- **Pixel size 2.7 nm**, the pixel of the CNN training PSFs. An uploaded sample is taken to have this pixel size; it must be a square
+  greyscale image of at least 128 px (colour is averaged to grey). `.tif` or `.npy` keep full precision.
+- **Noise-free, one convolution.** The SEM images are sample ⊛ PSF with no noise, so I / S gives the PSF back exactly (difference
+  ~1e-11). The prediction therefore does not depend on the sample; the error you see is the CNN's own.
+- **Microscope:** 30 kV, 20 mrad half opening angle, ±5 µm defocus, the same as the training data (`generate_psf_dataset_NEW.py`).
+- **Training range:** the CNN only saw vectors inside `aberration_bounds`. Errors are largest near the edges of that range.
 
-### The physics
-- **One convolution.** The image is modelled as sample ⊛ PSF with one PSF for the whole field. This assumes no field-dependent aberrations, no charging, no drift during the scan, and that the SE signal is linear in the probe intensity.
-- **The sample model** (`sample.py`, `sem_image.se_signal`) is a spherical-cap droplet seen from straight above. It uses the secant law for the SE yield and an in-lens detector by default. Edge effects, SE escape depth, backscatter and shadowing are not modelled.
-- **Microscope:** 30 kV and a half opening angle of 20 mrad, the same as the training data. No chromatic aberration (Cc), no source size, and no noise in the simulated images.
-- **Defocus is ±5 µm** (`defocus_values` in `generate_psf_dataset_NEW.py`). Channel 1 of the CNN is C1 = +5 µm (called overfocus here) and channel 2 is C1 = −5 µm. If the microscope uses the opposite sign convention, swap the two uploads.
-- **The PSF window is 345.6 nm** (128 × 2.7 nm), the same as in training. Anything of the probe outside it is cut off. A warning appears if more than 2% falls outside.
+## The CNN script
 
-### The CNN
-- **Model:** `ConvolutionalNeural_Net_Iter.6/Trained_Models/CNN_iteration_6_v1_9` (best validation loss 4.2e-4 after 5400 epochs). The CNN scripts start training as soon as they are imported, so `pipeline.load_cnn` rebuilds the network from the saved weights with the layout every iteration uses. It takes the activation (LeakyReLU for iteration 6) from that iteration's script. To use another model, change `model_folder` in `pipeline.py`.
-- **The weights are not in git.** `.gitignore` excludes `Trained_Models/**/*.pth`, and the file is 131 MB, which is over GitHub's 100 MB limit. Everyone who runs the pipeline needs the model folder locally.
-- **Training range:** the CNN only saw vectors inside `aberration_bounds` (for example C3 between 0.5 and 5 mm, A1 within ±1 µm). Outside them the prediction means nothing, and the page warns when the vector you set is outside. For measured images there is no such check: a value predicted near a bound is suspect.
-- **9 coefficients:** A1r, A1i, B2r, B2i, A2r, A2i, C3, A3r, A3i. C1 is not predicted, because the defocus channels set it.
-- **The PSF matches the training PSFs exactly, offset included.** At 2.7 nm the probe is made on the training grid itself, so the probe centre sits 0.47 px (1.3 nm) below and left of the centre of pixel 64, like in the training PSFs. `PSF_From_Real_Image/validate.py` checks that the 128 × 128 PSF is identical to the training PSF, and that I / S gives it back to 4e-11.
+`CNN_iteration_6_Through_Focus.py` trains or evaluates as soon as it runs, so `main.py` only loads the part of it above the line
+`###Creation of the CNN object instance` (the class and helper functions). If that line is renamed, update `cnn_script_marker`
+in `main.py`. The weights were saved on a GPU and are loaded with `map_location="cpu"`.
 
-### Speed
-- The first run after starting the server sets up the PSF generator (a 3072 × 3072 grid), which takes about 30 s. Later runs take a few seconds.
-- One run at a time: the server handles requests one after the other.
+## Measured (droplet 1 µm, 70°)
 
-## Ideas for V2
-- Wiener or Tikhonov regularised deconvolution instead of plain I / S, so that noisy and 8 to 12-bit images work.
-- Resample uploaded images from their own pixel size (read from the TIFF metadata) to 2.7 nm.
-- Register the sample to the images (shift and rotation) before I / S.
-- Simulate shot noise in the images, to test how robust the pipeline is.
+| Vector | Mean error | Largest error |
+|---|---|---|
+| Example (`validation_analysis_vector`) | 0.67% | 1.17% (A3i) |
+| Random, 4 draws | 0.98–1.31% | 1.3–10.5% |
+
+Errors are % of the training range per coefficient.

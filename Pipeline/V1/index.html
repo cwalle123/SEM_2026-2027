@@ -6,362 +6,309 @@
 <title>SEM aberration pipeline · V1</title>
 <style>
   :root {
-    color-scheme: light;
-    --page: #f9f9f9; --surface-1: #ffffff; --surface-2: #f3f3f3;
-    --text-primary: #191919; --text-secondary: #666666;
-    --grid: #e7e7e7; --axis: #c2c2c2; --border: rgba(11,11,11,0.10);
-    --series-1: #257de0; --series-2: #f47230;
-    --accent: #257de0; --critical: #dc3c3d; --good-text: #006c10;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --page: #0b0b0b; --surface-1: #191919; --surface-2: #232323;
-      --text-primary: #efefef; --text-secondary: #9c9c9c;
-      --grid: #303030; --axis: #474747; --border: rgba(255,255,255,0.10);
-      --series-1: #338ced; --series-2: #e76624;
-      --accent: #338ced; --critical: #eb6263; --good-text: #53c556;
-    }
+    --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6ea; --ink: #1b1f24; --muted: #6b7380; --faint: #9aa1ab;
+    --accent: #1f6feb; --accent-soft: #e7f0ff; --true: #1b1f24; --good: #1a7f37; --ok: #b7791f; --bad: #cf222e;
+    --radius: 10px; --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--page); color: var(--text-primary);
-         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  header { padding: 20px 28px 8px; }
-  header h1 { margin: 0; font-size: 20px; font-weight: 650; }
-  header p { margin: 4px 0 0; color: var(--text-secondary); }
-  main { display: grid; grid-template-columns: 360px 1fr; gap: 20px; padding: 16px 28px 40px; align-items: start; }
-  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
-  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
-  .card + .card { margin-top: 20px; }
-  h2 { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
-  h2 .step { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%;
-             background: var(--accent); color: #fff; font-size: 12px; }
-  .sub { margin: 0 0 14px; color: var(--text-secondary); font-size: 13px; }
-  .drop { position: relative; display: flex; gap: 12px; align-items: center; padding: 10px; margin-bottom: 10px;
-          border: 1.5px dashed var(--axis); border-radius: 10px; cursor: pointer; transition: border-color .15s, background .15s; }
-  .drop:hover, .drop.over { border-color: var(--accent); background: var(--surface-2); }
-  .drop.filled { border-style: solid; }
+  html, body { height: 100%; margin: 0; }
+  body { font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg);
+         display: grid; grid-template-rows: 48px 1fr; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 14px; padding: 0 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 15px; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
+  header .meta { color: var(--muted); font-size: 12px; }
+  header .meta b { color: var(--ink); font-weight: 600; }
+  main { display: grid; grid-template-columns: 290px minmax(0, 1fr) 420px; gap: 12px; padding: 12px; min-height: 0; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); min-height: 0; display: flex; flex-direction: column; }
+  .panel > h2 { font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+                margin: 0; padding: 12px 14px 0; }
+
+  /* Setup */
+  .setup { padding-bottom: 12px; }
+  .step { padding: 10px 14px 12px; border-bottom: 1px solid var(--line); }
+  .step:last-of-type { border-bottom: 0; }
+  .step-title { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 8px; }
+  .num { width: 18px; height: 18px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; display: grid; place-items: center; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg); border-radius: 8px; padding: 3px; margin-bottom: 10px; }
+  .seg button { border: 0; background: transparent; padding: 5px 0; border-radius: 6px; font: inherit; color: var(--muted); cursor: pointer; }
+  .seg button.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+  .field input { width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .field input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .drop { display: flex; align-items: center; gap: 10px; padding: 10px; border: 1.5px dashed var(--line); border-radius: 8px; cursor: pointer; color: var(--muted); }
+  .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
   .drop input { display: none; }
-  .thumb { width: 56px; height: 56px; flex: none; border-radius: 6px; background: var(--surface-2); object-fit: cover;
-           display: grid; place-items: center; color: var(--text-secondary); font-size: 11px; overflow: hidden; }
-  .drop .label { font-weight: 600; }
-  .drop .file { color: var(--text-secondary); font-size: 12px; word-break: break-all; }
-  .drop .clear { position: absolute; top: 6px; right: 8px; border: 0; background: none; color: var(--text-secondary);
-                 font-size: 18px; cursor: pointer; display: none; }
-  .drop.filled .clear { display: block; }
-  .mode { padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; margin: 4px 0 16px; }
-  .mode.bad { color: var(--critical); }
-  fieldset { border: 0; padding: 0; margin: 0 0 14px; }
-  fieldset[disabled] { opacity: .45; }
-  legend { font-weight: 600; margin-bottom: 8px; }
-  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-  label.num { display: flex; flex-direction: column; font-size: 12px; color: var(--text-secondary); }
-  label.num input { margin-top: 2px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
-                    background: var(--surface-2); color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; width: 100%; }
-  .row { display: flex; gap: 8px; margin-top: 8px; }
-  button.ghost { flex: 1; padding: 6px; border: 1px solid var(--border); border-radius: 6px; background: none;
-                 color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
-  button.ghost:hover { background: var(--surface-2); }
-  #run { width: 100%; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff;
-         font: inherit; font-weight: 650; cursor: pointer; }
-  #run:disabled { opacity: .5; cursor: default; }
-  #status { margin-top: 10px; font-size: 13px; color: var(--text-secondary); min-height: 1.4em; }
-  #status.error { color: var(--critical); }
-  .spinner { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px;
-             border: 2px solid var(--axis); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .empty { display: grid; place-items: center; min-height: 420px; color: var(--text-secondary); text-align: center; }
-  .figs { display: grid; gap: 14px; }
-  .figs.three { grid-template-columns: repeat(3, 1fr); }
-  figure { margin: 0; }
-  figure img { width: 100%; aspect-ratio: 1; display: block; border-radius: 8px; background: #000; }
+  .drop .thumb { width: 40px; height: 40px; border-radius: 4px; background: var(--bg); object-fit: cover; flex: none; display: grid; place-items: center; font-size: 18px; }
+  .drop .name { font-size: 12px; word-break: break-all; color: var(--ink); }
+  .hint { font-size: 11px; color: var(--faint); margin-top: 6px; }
+  .vec { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 1px; font-family: var(--mono); font-size: 12px; }
+  .vec span:nth-child(odd) { color: var(--muted); }
+  .vec span:nth-child(even) { text-align: right; }
+  .vec-foot { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--faint); }
+  .vec-foot .link { white-space: nowrap; }
+  .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; padding: 0; }
+  .run { margin: auto 14px 0; padding: 11px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 650; font-size: 14px; cursor: pointer; }
+  .run:disabled { opacity: .6; cursor: wait; }
+  .hidden { display: none !important; }
+
+  /* Viewer */
+  .viewer { position: relative; }
+  .tabs { display: flex; gap: 4px; padding: 10px 12px 0; overflow: hidden; }
+  .tab { flex: 1; min-width: 0; border: 0; background: none; padding: 6px 4px 8px; border-bottom: 2px solid var(--line); font: inherit; font-size: 12px;
+         color: var(--faint); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tab b { font-weight: 600; margin-right: 3px; }
+  .tab.on { color: var(--ink); border-color: var(--accent); }
+  .tab:disabled { cursor: default; }
+  .stage { flex: 1; min-height: 0; display: grid; grid-template-columns: 40px minmax(0, 1fr) 40px; align-items: center; padding: 8px 4px; }
+  .arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); font-size: 18px; line-height: 1;
+           cursor: pointer; color: var(--ink); justify-self: center; }
+  .arrow:disabled { opacity: .3; cursor: default; }
+  .frames { height: 100%; min-height: 0; display: flex; gap: 14px; justify-content: center; align-items: center; container-type: size; --n: 1; }
+  figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  figure img { --side: min(calc(100cqh - 26px), calc((100cqw - 14px * (var(--n) - 1)) / var(--n)));
+               width: var(--side); height: var(--side); object-fit: contain; display: block; }
   figure img.px { image-rendering: pixelated; }
-  figcaption { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
-  figcaption b { color: var(--text-primary); font-weight: 600; }
-  .psfrow { display: grid; grid-template-columns: 90px repeat(3, 1fr); gap: 12px; align-items: center; margin-bottom: 12px; }
-  .psfrow .name { font-weight: 600; }
-  .psfrow .name small { display: block; font-weight: 400; color: var(--text-secondary); }
-  .colhead { font-size: 12px; color: var(--text-secondary); }
-  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
-  .stat { flex: 1; min-width: 140px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
-  .stat .v { font-size: 22px; font-weight: 650; }
-  .stat .k { font-size: 12px; color: var(--text-secondary); }
-  .chartwrap { position: relative; }
-  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 6px; }
-  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
-  #tip { position: absolute; pointer-events: none; padding: 6px 9px; border-radius: 6px; background: var(--text-primary);
-         color: var(--surface-1); font-size: 12px; white-space: nowrap; opacity: 0; transition: opacity .1s; }
-  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-variant-numeric: tabular-nums; }
-  th, td { padding: 6px 8px; text-align: right; border-bottom: 1px solid var(--grid); }
-  th { font-weight: 600; font-size: 12px; color: var(--text-secondary); }
-  td:not(:first-child) { white-space: nowrap; }
-  th:first-child, td:first-child { text-align: left; }
-  .legend .axisnote { margin-left: auto; }
-  ul.notes { margin: 10px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 13px; }
-  .saved { margin-top: 14px; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); font-size: 13px; }
-  .saved code { font-size: 12px; word-break: break-all; }
-  .saved ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-secondary); }
-  .hidden { display: none; }
+  figcaption { font-size: 12px; color: var(--muted); }
+  figcaption b { color: var(--ink); font-weight: 600; }
+  .caption { padding: 0 20px 14px; text-align: center; color: var(--muted); font-size: 12.5px; min-height: 38px; }
+  .caption b { color: var(--ink); }
+  .empty { flex: 1; display: grid; place-items: center; text-align: center; color: var(--muted); padding: 20px; }
+  .flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 14px 0 6px; }
+  .flow span { padding: 5px 10px; border-radius: 20px; background: var(--bg); color: var(--ink); font-size: 12px; }
+  .flow i { color: var(--faint); font-style: normal; }
+  .busy { position: absolute; inset: 0; background: rgba(255,255,255,.75); display: grid; place-items: center; border-radius: var(--radius); }
+  .spinner { width: 28px; height: 28px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; margin: 0 auto 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Result */
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 14px; }
+  .stat { background: var(--bg); border-radius: 8px; padding: 8px 10px; }
+  .stat .v { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat .k { font-size: 10.5px; color: var(--muted); line-height: 1.3; }
+  .legend { display: flex; gap: 14px; padding: 0 14px 4px; font-size: 11px; color: var(--muted); align-items: center; }
+  .legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+  .legend .t { border: 2px solid var(--true); background: #fff; } .legend .p { background: var(--accent); }
+  .rows { flex: 1; min-height: 0; max-height: 520px; padding: 2px 14px 6px; display: flex; flex-direction: column; justify-content: space-between; }
+  .row { display: grid; grid-template-columns: 36px minmax(0, 1fr) 52px; column-gap: 10px; align-items: center; }
+  .row .lab { font-family: var(--mono); font-weight: 600; font-size: 12px; }
+  .row .err { text-align: right; font-family: var(--mono); font-size: 12px; font-weight: 600; }
+  .track { position: relative; height: 16px; }
+  .track::before { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: var(--line); border-radius: 1px; }
+  .track .zero { position: absolute; top: 3px; width: 1px; height: 10px; background: var(--faint); }
+  .track .gap { position: absolute; top: 7px; height: 2px; background: var(--accent); opacity: .35; }
+  .track .mk { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; }
+  .track .mk.t { border: 2px solid var(--true); background: #fff; } .track .mk.p { background: var(--accent); }
+  .vals { grid-column: 2; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: -1px; }
+  .vals .pv { color: var(--accent); }
+  .saved { margin: 0 14px 12px; padding: 8px 10px; background: var(--bg); border-radius: 8px; font-size: 11.5px; color: var(--muted); }
+  .saved code { font-family: var(--mono); color: var(--ink); font-size: 11px; word-break: break-all; }
+  .note { margin: 0 14px 10px; padding: 7px 10px; border-radius: 8px; background: #fff8e6; color: #7a5300; font-size: 11.5px; }
+  .error { margin: 0 14px 10px; padding: 7px 10px; border-radius: 8px; background: #ffebe9; color: var(--bad); font-size: 12px; }
 </style>
 </head>
 <body>
 <header>
-  <h1>SEM aberration pipeline · V1</h1>
-  <p id="subtitle">SEM images → PSF = I / S → CNN → aberration vector</p>
+  <h1>SEM aberration pipeline</h1>
+  <div class="meta" id="meta"></div>
 </header>
 
 <main>
-  <!-- Inputs -->
-  <section>
-    <div class="card">
-      <h2>Inputs</h2>
-      <p class="sub">Drop files or click. .png, .tif, .jpg or .npy, square, same size, 2.7 nm per pixel.</p>
-      <label class="drop" data-key="sample"><input type="file" accept=".png,.tif,.tiff,.jpg,.jpeg,.bmp,.npy">
-        <div class="thumb">S</div><div><div class="label">Sample</div><div class="file">Optional: the droplet below is used without it</div></div>
-        <button class="clear" type="button" title="Remove">×</button></label>
-      <label class="drop" data-key="over"><input type="file" accept=".png,.tif,.tiff,.jpg,.jpeg,.bmp,.npy">
-        <div class="thumb">+C1</div><div><div class="label">Overfocus SEM image</div><div class="file">Optional: simulated without it</div></div>
-        <button class="clear" type="button" title="Remove">×</button></label>
-      <label class="drop" data-key="under"><input type="file" accept=".png,.tif,.tiff,.jpg,.jpeg,.bmp,.npy">
-        <div class="thumb">−C1</div><div><div class="label">Underfocus SEM image</div><div class="file">Optional: simulated without it</div></div>
-        <button class="clear" type="button" title="Remove">×</button></label>
-      <div id="mode" class="mode"></div>
-
-      <fieldset id="simulation">
-        <legend>Aberrations for the simulated images</legend>
-        <div class="grid3" id="aberrations"></div>
-        <div class="row">
-          <button class="ghost" type="button" id="example">Example</button>
-          <button class="ghost" type="button" id="random">Random</button>
-          <button class="ghost" type="button" id="zero">Only C3</button>
-        </div>
-      </fieldset>
-      <fieldset id="droplet">
-        <legend>Droplet (when no sample is uploaded)</legend>
-        <div class="grid2">
-          <label class="num">Base diameter [nm]<input id="diameter" type="number" step="10" min="50"></label>
-          <label class="num">Contact angle [°]<input id="angle" type="number" step="1" min="10" max="170"></label>
-        </div>
-      </fieldset>
-      <button id="run" type="button">Run pipeline</button>
-      <div id="status"></div>
+  <!-- 1-2: what goes in -->
+  <section class="panel setup">
+    <h2>Setup</h2>
+    <div class="step">
+      <div class="step-title"><span class="num">1</span>Sample</div>
+      <div class="seg" id="seg-sample"><button data-v="droplet" class="on">Droplet</button><button data-v="upload">Upload image</button></div>
+      <div id="sample-droplet" class="fields">
+        <div class="field"><label for="diameter">Base diameter [nm]</label><input id="diameter" type="number" min="20" max="2500" step="10"></div>
+        <div class="field"><label for="angle">Contact angle [°]</label><input id="angle" type="number" min="5" max="175" step="1"></div>
+      </div>
+      <div id="sample-upload" class="hidden">
+        <label class="drop" id="drop"><input type="file" id="file" accept=".tif,.tiff,.png,.npy,.jpg,.jpeg,.bmp">
+          <span class="thumb" id="thumb">⬆</span><span class="name" id="fname">Drop a sample image or click</span></label>
+        <div class="hint">Square greyscale image, 2.7 nm per pixel. .tif or .npy keep full precision.</div>
+      </div>
     </div>
+    <div class="step">
+      <div class="step-title"><span class="num">2</span>Aberration vector</div>
+      <div class="seg" id="seg-vector"><button data-v="example" class="on">Example</button><button data-v="random">Random</button></div>
+      <div class="vec" id="vec"></div>
+      <div class="vec-foot"><span id="vec-src"></span><button class="link hidden" id="redraw">Draw again ↻</button></div>
+    </div>
+    <button class="run" id="run">Run pipeline</button>
   </section>
 
-  <!-- Results -->
-  <section id="results">
-    <div class="card empty" id="placeholder">
-      <div>Set the inputs and press <b>Run pipeline</b>.<br>The first run sets up the PSF generator, which takes about half a minute.</div>
-    </div>
-
-    <div class="card hidden" id="card-images">
-      <h2><span class="step">1</span>Sample and SEM images</h2>
-      <p class="sub" id="images-sub"></p>
-      <div class="figs three">
-        <figure><img id="img-sample" alt="Sample"><figcaption><b>Sample</b> · what a perfect probe records</figcaption></figure>
-        <figure><img id="img-over" alt="Overfocus image"><figcaption><b>Overfocus</b> · C1 = +<span class="c1"></span> µm</figcaption></figure>
-        <figure><img id="img-under" alt="Underfocus image"><figcaption><b>Underfocus</b> · C1 = −<span class="c1"></span> µm</figcaption></figure>
+  <!-- 3-5: every step, one at a time -->
+  <section class="panel viewer">
+    <div class="tabs" id="tabs"></div>
+    <div class="empty" id="empty">
+      <div>
+        <div class="flow"><span>Sample</span><i>→</i><span>PSF (C1 = ±5 µm)</span><i>→</i><span>Image = sample ⊛ PSF</span><i>→</i><span>PSF = I / S</span><i>→</i><span>CNN</span></div>
+        <div>Choose a sample and an aberration vector, then press <b>Run pipeline</b>.<br>Step through the results with the arrows or the ← → keys.</div>
       </div>
-      <div class="saved hidden" id="saved"></div>
     </div>
-
-    <div class="card hidden" id="card-psfs">
-      <h2><span class="step">2</span>PSF = I / S, central 128 × 128 (CNN input)</h2>
-      <p class="sub" id="psfs-sub"></p>
-      <div class="psfrow"><div></div><div class="colhead">PSF from the images (CNN input)</div>
-        <div class="colhead">PSF of the predicted vector</div><div class="colhead">|difference| (same scale)</div></div>
-      <div id="psfrows"></div>
+    <div class="stage hidden" id="stage">
+      <button class="arrow" id="prev" aria-label="Previous step">‹</button>
+      <div class="frames" id="frames"></div>
+      <button class="arrow" id="next" aria-label="Next step">›</button>
     </div>
+    <div class="caption hidden" id="caption"></div>
+    <div class="busy hidden" id="busy"><div><div class="spinner"></div>Running the pipeline…</div></div>
+  </section>
 
-    <div class="card hidden" id="card-result">
-      <h2><span class="step">3</span>CNN result</h2>
-      <p class="sub" id="result-sub"></p>
+  <!-- 6: predicted against true -->
+  <section class="panel">
+    <h2>CNN prediction vs true vector</h2>
+    <div class="empty" id="result-empty">The comparison appears here after a run.</div>
+    <div id="result" class="hidden" style="display:flex; flex-direction:column; flex:1; min-height:0">
       <div class="stats" id="stats"></div>
-      <div class="legend" id="legend"></div>
-      <div class="chartwrap"><svg id="chart" role="img" aria-label="Aberration coefficients relative to their training range"></svg><div id="tip"></div></div>
-      <table id="table"></table>
-      <ul class="notes" id="notes"></ul>
+      <div class="legend"><span><span class="dot t"></span>True</span><span><span class="dot p"></span>Predicted</span>
+        <span style="margin-left:auto">track = training range · error = % of range</span></div>
+      <div class="rows" id="rows"></div>
+      <div id="notes"></div>
+      <div class="saved" id="saved"></div>
     </div>
+    <div class="error hidden" id="error"></div>
   </section>
 </main>
 
 <script>
-// Display units per coefficient (the server works in metres)
-const UNITS = { A1r: ["nm", 1e-9], A1i: ["nm", 1e-9], B2r: ["µm", 1e-6], B2i: ["µm", 1e-6], A2r: ["µm", 1e-6], A2i: ["µm", 1e-6],
-                C3: ["mm", 1e-3], A3r: ["µm", 1e-6], A3i: ["µm", 1e-6] };
-const NAMES = { A1r: "2-fold astigmatism", A1i: "2-fold astigmatism", B2r: "coma", B2i: "coma", A2r: "3-fold astigmatism",
-                A2i: "3-fold astigmatism", C3: "spherical aberration", A3r: "4-fold astigmatism", A3i: "4-fold astigmatism" };
-const files = { sample: null, over: null, under: null };
-let INFO = null;
 const $ = (id) => document.getElementById(id);
-const fmt = (v, label) => { const [u, s] = UNITS[label]; const x = v / s; return `${Math.abs(x) >= 100 ? x.toFixed(0) : x.toPrecision(3)} ${u}`; };
+let INFO, vector = null, seed = null, vectorMode = "example", sampleMode = "droplet", upload = null, result = null, slide = 0;
+const units = { A1: [1e-9, "nm"], B2: [1e-6, "µm"], A2: [1e-6, "µm"], C3: [1e-3, "mm"], A3: [1e-6, "µm"] };
+const fmt = (v, label, digits = 3) => { const [s, u] = units[label.slice(0, 2)]; const x = v / s;
+  let t = Math.abs(x) < 1e-9 ? "0" : x.toPrecision(digits);
+  if (t.includes(".") && !t.includes("e")) t = t.replace(/0+$/, "").replace(/\.$/, "");
+  return `${t} ${u}`; };
 
-// ---------- form ----------
-function setVector(vector) {
-  INFO.labels.forEach((label, i) => { $(`ab-${label}`).value = +(vector[i] / UNITS[label][1]).toPrecision(4); });
+async function post(path, body) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
 }
-function getVector() { return INFO.labels.map((label) => parseFloat($(`ab-${label}`).value || 0) * UNITS[label][1]); }
+
+function segmented(id, onChange) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    [...$(id).children].forEach((x) => x.classList.toggle("on", x === b));
+    onChange(b.dataset.v);
+  });
+}
+
+async function loadVector(mode) {
+  vectorMode = mode;
+  const r = await post("/vector", { mode });
+  vector = r.vector; seed = r.seed;
+  $("vec").innerHTML = INFO.labels.map((l, i) => `<span>${l}</span><span>${fmt(vector[i], l, 4)}</span>`).join("");
+  $("vec-src").textContent = mode === "example" ? "validation_analysis_vector of the CNN script" : `random (as in training) · seed ${seed}`;
+  $("redraw").classList.toggle("hidden", mode !== "random");
+}
+
+function setFile(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    upload = { name: file.name, data: reader.result.split(",")[1] };
+    $("fname").textContent = file.name;
+    $("thumb").outerHTML = /\.(png|jpe?g|bmp)$/i.test(file.name)
+      ? `<img class="thumb" id="thumb" src="${URL.createObjectURL(file)}" alt="">` : `<span class="thumb" id="thumb">🗎</span>`;
+  };
+  reader.readAsDataURL(file);
+}
+
+async function run() {
+  if (sampleMode === "upload" && !upload) return showError("Choose a sample image first, or switch to Droplet.");
+  $("run").disabled = true; $("busy").classList.remove("hidden"); $("error").classList.add("hidden");
+  try {
+    result = await post("/run", { vector, seed, sample: sampleMode === "upload" ? upload : null,
+                                  diameter_nm: +$("diameter").value, angle: +$("angle").value });
+    showResult();
+  } catch (e) { showError(e.message); }
+  finally { $("run").disabled = false; $("busy").classList.add("hidden"); }
+}
+
+function showError(message) { $("error").textContent = message; $("error").classList.remove("hidden"); }
+
+/* The viewer: one step of the pipeline per slide */
+const pct = (x) => `${(100 * x).toPrecision(2)}%`;
+const slides = [
+  { tab: "Sample", render: (r) => [fig(r.sample, `<b>Sample</b> · ${r.size_px} × ${r.size_px} px`)],
+    caption: (r) => `The sample, ${r.fov_um.toFixed(2)} µm wide (${INFO.pixel_nm} nm per pixel). Grey scale from 0 to the brightest sample pixel, the same for the SEM images.` },
+  { tab: "PSF", render: (r) => pair(r, (k) => r.psf[k].true, "True PSF", true),
+    caption: () => `The probe of the true aberration vector at C1 = ±${INFO.defocus_um} µm, central ${INFO.psf_size} × ${INFO.psf_size} px (${INFO.psf_fov_nm.toFixed(0)} nm). Same colour scale per channel in every PSF step.` },
+  { tab: "SEM images", render: (r) => pair(r, (k) => r.images[k], "Image", false),
+    caption: () => `Image = sample ⊛ PSF for each channel: the overfocus and underfocus SEM images.` },
+  { tab: "PSF = I / S", render: (r) => pair(r, (k) => r.psf[k].extracted, "Extracted PSF", true),
+    caption: (r) => `PSF recovered from each image and the sample only, by Fourier division. Difference to the true PSF: ` +
+      `<b>${r.extraction_error.over.toExponential(1)}</b> (over), <b>${r.extraction_error.under.toExponential(1)}</b> (under).` },
+  { tab: "CNN check", render: (r) => pair(r, (k) => r.psf[k].predicted, "PSF of predicted vector", true),
+    caption: (r) => `The PSFs the CNN's predicted vector gives. Difference to the extracted PSFs (previous step): ` +
+      `<b>${pct(r.fit_error.over)}</b> (over), <b>${pct(r.fit_error.under)}</b> (under).` },
+];
+const fig = (src, cap, px = false) => `<figure><img class="${px ? "px" : ""}" src="${src}" alt=""><figcaption>${cap}</figcaption></figure>`;
+const pair = (r, get, name, px) => ["over", "under"].map((k) =>
+  fig(get(k), `<b>${name}</b> · ${k === "over" ? "overfocus, C1 = +" : "underfocus, C1 = −"}${INFO.defocus_um} µm`, px));
+
+function show(i) {
+  slide = Math.max(0, Math.min(slides.length - 1, i));
+  [...$("tabs").children].forEach((t, j) => t.classList.toggle("on", j === slide));
+  const frames = slides[slide].render(result);
+  $("frames").style.setProperty("--n", frames.length);
+  $("frames").innerHTML = frames.join("");
+  $("caption").innerHTML = slides[slide].caption(result);
+  $("prev").disabled = slide === 0; $("next").disabled = slide === slides.length - 1;
+}
+
+function showResult() {
+  const r = result;
+  $("empty").classList.add("hidden"); ["stage", "caption"].forEach((id) => $(id).classList.remove("hidden"));
+  [...$("tabs").children].forEach((t) => (t.disabled = false));
+  show(slide);
+
+  const err = r.error_pct.map(Math.abs), mean = err.reduce((a, b) => a + b, 0) / err.length, worst = err.indexOf(Math.max(...err));
+  const tone = (e) => (e < 2 ? "var(--good)" : e < 5 ? "var(--ok)" : "var(--bad)");
+  $("stats").innerHTML =
+    `<div class="stat"><div class="v" style="color:${tone(mean)}">${mean.toFixed(2)}%</div><div class="k">mean |error|<br>of training range</div></div>` +
+    `<div class="stat"><div class="v" style="color:${tone(err[worst])}">${err[worst].toFixed(2)}%</div><div class="k">largest |error|<br>(${INFO.labels[worst]})</div></div>` +
+    `<div class="stat"><div class="v">${r.seconds.toFixed(1)} s</div><div class="k">pipeline time<br>${INFO.model}</div></div>`;
+  $("rows").innerHTML = INFO.labels.map((l, i) => {
+    const [lo, hi] = INFO.bounds[i], pos = (v) => `${Math.max(0, Math.min(100, (100 * (v - lo)) / (hi - lo)))}%`;
+    const a = Math.min(r.truth[i], r.predicted[i]), b = Math.max(r.truth[i], r.predicted[i]);
+    const zero = lo < 0 && hi > 0 ? `<span class="zero" style="left:${pos(0)}"></span>` : "";
+    return `<div class="row" title="${l}: training range ${fmt(lo, l)} to ${fmt(hi, l)}"><span class="lab">${l}</span>
+      <div class="track">${zero}<span class="gap" style="left:${pos(a)};width:calc(${pos(b)} - ${pos(a)})"></span>
+        <span class="mk t" style="left:${pos(r.truth[i])}"></span><span class="mk p" style="left:${pos(r.predicted[i])}"></span></div>
+      <span class="err" style="color:${tone(err[i])}">${r.error_pct[i] >= 0 ? "+" : "−"}${err[i].toFixed(2)}%</span>
+      <div class="vals"><span>true ${fmt(r.truth[i], l)}</span><span class="pv">pred ${fmt(r.predicted[i], l)}</span></div></div>`;
+  }).join("");
+  $("notes").innerHTML = r.notes.map((n) => `<div class="note">${n}</div>`).join("");
+  $("saved").innerHTML = r.saved ? `Saved the sample and both images (.tif exact, .png to view) in <code>${r.saved.folder}</code>` : "";
+  $("result-empty").classList.add("hidden"); $("result").classList.remove("hidden");
+}
 
 async function init() {
-  try { INFO = await (await fetch("/info")).json(); }
-  catch (error) {                       // opened as a file, or the server is not running
-    $("placeholder").innerHTML = "<div><b>The pipeline server is not running.</b><br>Start it with <code>python Pipeline/V1/main.py</code>; " +
-      "it opens this page at http://127.0.0.1:8765/.</div>";
-    $("run").disabled = true; $("mode").textContent = "No server: start main.py.";
-    return;
-  }
-  $("subtitle").textContent = `SEM images → PSF = I / S → CNN (${INFO.model}) → aberration vector · ${INFO.pixel_nm.toFixed(1)} nm per pixel · C1 = ±${INFO.defocus_um} µm`;
-  document.querySelectorAll(".c1").forEach((e) => (e.textContent = INFO.defocus_um));
-  $("aberrations").innerHTML = INFO.labels.map((label, i) => {
-    const [u, s] = UNITS[label], [lo, hi] = INFO.bounds[i];
-    return `<label class="num" title="${NAMES[label]}, training range ${+(lo / s).toPrecision(3)} to ${+(hi / s).toPrecision(3)} ${u}">${label} [${u}]
-            <input id="ab-${label}" type="number" step="any" min="${lo / s}" max="${hi / s}"></label>`;
-  }).join("");
-  setVector(INFO.example);
+  INFO = await (await fetch("/info")).json();
+  $("meta").innerHTML = `CNN <b>${INFO.model}</b> · C1 = ±${INFO.defocus_um} µm · ${INFO.pixel_nm} nm/px · ${INFO.image_size} px images · ${INFO.psf_size} px PSFs`;
   $("diameter").value = INFO.diameter_nm; $("angle").value = INFO.angle;
-  updateMode();
-}
-$("example").onclick = () => setVector(INFO.example);
-$("random").onclick = () => setVector(INFO.bounds.map(([lo, hi]) => lo + Math.random() * (hi - lo)));
-$("zero").onclick = () => setVector(INFO.labels.map((label, i) => (label === "C3" ? INFO.example[i] : 0)));
-
-function updateMode() {
-  const s = !!files.sample, o = !!files.over, u = !!files.under, m = $("mode");
-  m.className = "mode";
-  let ok = true;
-  if (o !== u) { m.textContent = "Upload both SEM images (overfocus and underfocus), or neither."; ok = false; }
-  else if (o && !s) { m.textContent = "PSF = I / S divides by the sample: upload the sample too."; ok = false; }
-  else if (o) m.textContent = "Measured: the PSFs come from your two SEM images and your sample.";
-  else if (s) m.textContent = "Simulated: your sample is imaged with the aberrations below, then the PSFs are recovered.";
-  else m.textContent = "Simulated: the droplet below is imaged with the aberrations below, then the PSFs are recovered.";
-  if (!ok) m.classList.add("bad");
-  $("simulation").disabled = o; $("droplet").disabled = s;
-  $("run").disabled = !ok;
-}
-
-// ---------- uploads ----------
-document.querySelectorAll(".drop").forEach((drop) => {
-  const key = drop.dataset.key, input = drop.querySelector("input"), thumb = drop.querySelector(".thumb"),
-        fileText = drop.querySelector(".file"), original = fileText.textContent, originalThumb = thumb.outerHTML;
-  const take = (file) => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      files[key] = { name: file.name, data: reader.result.split(",")[1] };
-      fileText.textContent = `${file.name} · ${(file.size / 1024).toFixed(0)} kB`;
-      drop.classList.add("filled");
-      const t = drop.querySelector(".thumb");
-      if (/\.(png|jpe?g|bmp)$/i.test(file.name)) t.outerHTML = `<img class="thumb" src="${URL.createObjectURL(file)}" alt="">`;
-      else t.textContent = file.name.split(".").pop().toUpperCase();
-      updateMode();
-    };
-    reader.readAsDataURL(file);
-  };
-  input.onchange = () => take(input.files[0]);
+  $("tabs").innerHTML = slides.map((s, i) => `<button class="tab" disabled><b>${i + 1}</b>${s.tab}</button>`).join("");
+  [...$("tabs").children].forEach((t, i) => t.addEventListener("click", () => result && show(i)));
+  segmented("seg-sample", (v) => { sampleMode = v; $("sample-droplet").classList.toggle("hidden", v !== "droplet"); $("sample-upload").classList.toggle("hidden", v !== "upload"); });
+  segmented("seg-vector", (v) => loadVector(v).catch((e) => showError(e.message)));
+  $("redraw").addEventListener("click", () => loadVector("random").catch((e) => showError(e.message)));
+  $("file").addEventListener("change", (e) => e.target.files[0] && setFile(e.target.files[0]));
+  const drop = $("drop");
   drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
-  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); take(e.dataTransfer.files[0]); });
-  drop.querySelector(".clear").onclick = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    files[key] = null; input.value = ""; fileText.textContent = original; drop.classList.remove("filled");
-    drop.querySelector(".thumb").outerHTML = originalThumb; updateMode();
-  };
-});
-
-// ---------- run ----------
-$("run").onclick = async () => {
-  const status = $("status");
-  $("run").disabled = true; status.className = "";
-  status.innerHTML = '<span class="spinner"></span>Running: sample → images → PSF = I / S → CNN …';
-  try {
-    const response = await fetch("/run", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...files, aberrations: getVector(), diameter_nm: parseFloat($("diameter").value), angle: parseFloat($("angle").value) }) });
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error);
-    show(result);
-    status.textContent = `Done in ${result.seconds.toFixed(1)} s.`;
-  } catch (error) {
-    status.className = "error"; status.textContent = error.message;
-  } finally { updateMode(); }
-};
-
-// ---------- results ----------
-function show(r) {
-  ["placeholder"].forEach((id) => $(id).classList.add("hidden"));
-  ["card-images", "card-psfs", "card-result"].forEach((id) => $(id).classList.remove("hidden"));
-  $("img-sample").src = r.images.sample; $("img-over").src = r.images.over; $("img-under").src = r.images.under;
-  $("images-sub").textContent = `${r.size_px} × ${r.size_px} px, ${r.fov_um.toFixed(2)} µm wide. Grey scale per image.`;
-  const saved = $("saved");
-  saved.classList.toggle("hidden", !r.saved_to);
-  if (r.saved_to) saved.innerHTML = `<b>Saved</b> for later use in <code>${r.saved_to.folder}</code>: upload the .npy files again as sample + SEM images; ` +
-    `the 16-bit PNGs in <code>images/</code> are for viewing (their rounding breaks I / S)` +
-    `<ul>${r.saved_to.files.map((f) => `<li><code>${f}</code></li>`).join("")}</ul>`;
-  $("psfs-sub").textContent = `${INFO.psf_size} × ${INFO.psf_size} px, ${r.psf_fov_nm.toFixed(1)} nm wide, scaled to sum 1. ` +
-    "Middle: the PSF the predicted vector gives on the training grid; the closer it looks, the better the prediction fits the images.";
-  $("psfrows").innerHTML = r.psfs.map((p) => `
-    <div class="psfrow"><div class="name">${p.name === "over" ? "Overfocus" : "Underfocus"}<small>C1 = ${p.name === "over" ? "+" : "−"}${INFO.defocus_um} µm</small>
-      <small>rel. difference ${(100 * p.rel_error).toFixed(1)}%</small></div>
-      <figure><img class="px" src="${p.input}" alt=""></figure><figure><img class="px" src="${p.reconstructed}" alt=""></figure>
-      <figure><img class="px" src="${p.difference}" alt=""></figure></div>`).join("");
-
-  const truth = r.truth, labels = INFO.labels, range = INFO.bounds.map(([lo, hi]) => hi - lo);
-  $("result-sub").textContent = truth ? "Simulated images, so the true vector is known: predicted against true." :
-                                        "Measured images: no true vector to compare with. The PSF check in step 2 shows how well the prediction fits.";
-  const err = truth ? labels.map((_, i) => Math.abs(r.predicted[i] - truth[i]) / range[i]) : null;
-  const meanPsf = r.psfs.reduce((s, p) => s + p.rel_error, 0) / r.psfs.length;
-  $("stats").innerHTML =
-    (truth ? `<div class="stat"><div class="v">${(100 * err.reduce((a, b) => a + b, 0) / err.length).toFixed(1)}%</div><div class="k">mean |predicted − true| / training range</div></div>
-              <div class="stat"><div class="v">${labels[err.indexOf(Math.max(...err))]}</div><div class="k">worst coefficient (${(100 * Math.max(...err)).toFixed(1)}% of range)</div></div>` : "") +
-    `<div class="stat"><div class="v">${(100 * meanPsf).toFixed(1)}%</div><div class="k">PSF of the prediction vs CNN input (rel. RMS)</div></div>`;
-  drawChart(labels, r.predicted.map((v, i) => v / range[i]), truth ? truth.map((v, i) => v / range[i]) : null, r.predicted, truth);
-  $("table").innerHTML = `<tr><th>Coefficient</th><th>Predicted</th>${truth ? "<th>True</th><th>|Error| / range</th>" : ""}<th>Training range</th></tr>` +
-    labels.map((label, i) => `<tr><td>${label} <span style="color:var(--text-secondary)">${NAMES[label]}</span></td><td>${fmt(r.predicted[i], label)}</td>` +
-      (truth ? `<td>${fmt(truth[i], label)}</td><td>${(100 * err[i]).toFixed(1)}%</td>` : "") +
-      `<td>${fmt(INFO.bounds[i][0], label)} … ${fmt(INFO.bounds[i][1], label)}</td></tr>`).join("");
-  $("notes").innerHTML = r.notes.map((n) => `<li>${n.replace(/</g, "&lt;")}</li>`).join("");
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); e.dataTransfer.files[0] && setFile(e.dataTransfer.files[0]); });
+  $("prev").addEventListener("click", () => show(slide - 1));
+  $("next").addEventListener("click", () => show(slide + 1));
+  document.addEventListener("keydown", (e) => { if (!result || e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowLeft") show(slide - 1); if (e.key === "ArrowRight") show(slide + 1); });
+  $("run").addEventListener("click", run);
+  await loadVector("example");
 }
-
-function drawChart(labels, pred, truth, predM, truthM) {
-  const svg = $("chart"), tip = $("tip"), W = 760, H = 280, m = { l: 44, r: 8, t: 10, b: 30 };
-  const series = [{ name: "Predicted", key: "series-1", v: pred, raw: predM }].concat(truth ? [{ name: "True", key: "series-2", v: truth, raw: truthM }] : []);
-  $("legend").innerHTML = (series.length > 1 ? series.map((s) => `<span><i style="background:var(--${s.key})"></i>${s.name}</span>`).join("") : "") +
-    '<span class="axisnote">coefficient / (high − low) of its training range</span>';
-  const all = series.flatMap((s) => s.v);
-  const lo = Math.min(0, Math.floor(Math.min(...all) * 10) / 10), hi = Math.max(0.1, Math.ceil(Math.max(...all) * 10) / 10);
-  const y = (v) => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
-  const band = (W - m.l - m.r) / labels.length, gap = 2, bw = Math.min(26, (band * 0.7 - gap * (series.length - 1)) / series.length);
-  const step = (hi - lo) > 0.6 ? 0.2 : 0.1;
-  let out = "";
-  for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-9; t += step) {
-    out += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--${Math.abs(t) < 1e-9 ? "axis" : "grid"})" stroke-width="1"/>
-            <text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="var(--text-secondary)">${t.toFixed(1)}</text>`;
-  }
-  labels.forEach((label, i) => {
-    const x0 = m.l + i * band + (band - (bw * series.length + gap * (series.length - 1))) / 2;
-    series.forEach((s, j) => {
-      const v = s.v[i], x = x0 + j * (bw + gap), top = y(Math.max(v, 0)), bottom = y(Math.min(v, 0)), h = Math.max(bottom - top, 0.5);
-      const r = Math.min(4, h, bw / 2), up = v >= 0;
-      const d = up ? `M${x},${bottom} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${bottom} Z`
-                   : `M${x},${top} V${bottom - r} Q${x},${bottom} ${x + r},${bottom} H${x + bw - r} Q${x + bw},${bottom} ${x + bw},${bottom - r} V${top} Z`;
-      out += `<path d="${d}" fill="var(--${s.key})"/>
-              <rect x="${x - 1}" y="${m.t}" width="${bw + 2}" height="${H - m.t - m.b}" fill="transparent" data-i="${i}" data-j="${j}"/>`;
-    });
-    out += `<text x="${m.l + (i + 0.5) * band}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--text-secondary)">${label}</text>`;
-  });
-  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.width = "100%"; svg.innerHTML = out;
-  svg.querySelectorAll("rect[data-i]").forEach((hit) => {
-    hit.onmousemove = (e) => {
-      const i = +hit.dataset.i, s = series[+hit.dataset.j], box = svg.parentElement.getBoundingClientRect();
-      tip.innerHTML = `<b>${labels[i]}</b> · ${s.name}: ${fmt(s.raw[i], labels[i])} (${s.v[i].toFixed(3)} of range)`;
-      tip.style.left = `${Math.min(e.clientX - box.left + 12, box.width - tip.offsetWidth)}px`; tip.style.top = `${e.clientY - box.top - 34}px`;
-      tip.style.opacity = 1;
-    };
-    hit.onmouseleave = () => (tip.style.opacity = 0);
-  });
-}
-
-init();
+init().catch((e) => showError(`Cannot reach the pipeline server: ${e.message}`));
 </script>
 </body>
 </html>

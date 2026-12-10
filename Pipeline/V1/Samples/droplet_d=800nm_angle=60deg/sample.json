@@ -1,9 +1,0 @@
-{
-  "source": "droplet (PSF_From_Real_Image/sample.py)",
-  "base_diameter_m": 8e-07,
-  "contact_angle_deg": 60,
-  "detector": "in-lens",
-  "pixel_size_m": 2.7e-09,
-  "size_px": 1024,
-  "png_full_scale": 1.9813956274362385
-}
