@@ -1,0 +1,19 @@
+{
+  "aberrations_m": {
+    "A1r": 2e-07,
+    "A1i": -1e-07,
+    "B2r": 2e-06,
+    "B2i": -1e-06,
+    "A2r": 3e-06,
+    "A2i": 1e-06,
+    "C3": 0.002,
+    "A3r": 5e-05,
+    "A3i": -3e-05
+  },
+  "defocus_over_m": 5e-06,
+  "defocus_under_m": -5e-06,
+  "voltage_V": 30000.0,
+  "alpha_rad": 0.02,
+  "pixel_size_m": 2.7e-09,
+  "size_px": 1024
+}
