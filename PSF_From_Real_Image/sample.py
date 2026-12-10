@@ -19,7 +19,7 @@ Coordinates: substrate at z = 0, droplet axis along z, lengths in metres."""
 g = 9.80665                     # [m/s^2]
 
 # Default droplet, used by this file and by sem_image.py
-base_diameter = 500e-9          # diameter of the wetted footprint [m]
+base_diameter = 1e-6            # diameter of the wetted footprint [m]
 contact_angle = 70.0            # Young's contact angle [deg], > 90 gives an overhang
 
 @dataclass(frozen=True)

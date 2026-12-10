@@ -9,6 +9,8 @@ import sys
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
+# Internal imports
+from sem_image import crop_psf, psf_size
 
 data_folder = Path(__file__).resolve().parent / "Data"
 
@@ -24,15 +26,18 @@ def extract_psf(sample, image):
     return np.fft.fftshift(np.fft.ifft2(np.fft.fft2(image) / S).real)
 
 def extract_focus_pair(path):
-    """Overfocus and underfocus PSFs from a file written by sem_image.save_focus_pair, using the sample and images only."""
+    """Overfocus and underfocus PSFs from a file written by sem_image.save_focus_pair, using the sample and images only.
+    psf_over / psf_under are the central psf_size x psf_size (128 x 128) part, the CNN PSF size; the image-sized PSFs are
+    kept as psf_over_full / psf_under_full."""
     with np.load(path) as d:
         sample, image_over, image_under, pixel_size = d["sample"], d["image_over"], d["image_under"], float(d["pixel_size"])
-    return {"psf_over": extract_psf(sample, image_over), "psf_under": extract_psf(sample, image_under),
+    full_over, full_under = extract_psf(sample, image_over), extract_psf(sample, image_under)
+    return {"psf_over": crop_psf(full_over), "psf_under": crop_psf(full_under), "psf_over_full": full_over, "psf_under_full": full_under,
             "sample": sample, "image_over": image_over, "image_under": image_under, "pixel_size": pixel_size,
             "source": str(path)}
 
 def save_extracted(result):
-    """Writes <source>_psf_extracted.npz next to the source file. Returns its path."""
+    """Writes <source>_psf_extracted.npz next to the source file (the 128 x 128 PSFs). Returns its path."""
     path = Path(str(result["source"]).replace(".npz", "_psf_extracted.npz"))
     np.savez(path, psf_over=result["psf_over"], psf_under=result["psf_under"], pixel_size=result["pixel_size"],
              source=result["source"])
@@ -43,7 +48,7 @@ def save_extracted(result):
 
 def compare_with_truth(result):
     with np.load(result["source"]) as d:
-        truth = {"over": d["psf_over"], "under": d["psf_under"], "vectors": d["aberration_vectors"]}
+        truth = {"over": crop_psf(d["psf_over"]), "under": crop_psf(d["psf_under"]), "vectors": d["aberration_vectors"]}   # older files hold image-sized PSFs
     for key in ("over", "under"):
         truth[f"error_{key}"] = float(np.abs(result[f"psf_{key}"] - truth[key]).max() / truth[key].max())
     return truth
@@ -54,14 +59,14 @@ def compare_with_truth(result):
 def plot_extraction(result, truth=None, show=True):
     """Top: the inputs (sample and the two images). Bottom: the extracted PSFs, and the PSFs sem_image.py used if given."""
     n = len(result["sample"])
-    half = result["pixel_size"] * n / 2 * 1e9
+    half = result["pixel_size"] * n / 2 * 1e6                                  # image half width [um]
     cols = 4 if truth is not None else 3
     fig, ax = plt.subplots(2, cols, figsize=(4.4 * cols, 8.4), layout="constrained")
     vmax = max(np.percentile(result[k], 99.8) for k in ("sample", "image_over", "image_under"))
     for a, key, title in zip(ax[0], ("sample", "image_over", "image_under"),
                              ("Sample (input)", "Overfocus image (input)", "Underfocus image (input)")):
         a.imshow(result[key], cmap="gray", origin="lower", extent=(-half, half, -half, half), vmin=0, vmax=vmax)
-        a.set_title(title); a.set_xlabel("x [nm]")
+        a.set_title(title); a.set_xlabel("x [µm]")
 
     panels = [(result["psf_over"], "Extracted PSF, overfocus"), (result["psf_under"], "Extracted PSF, underfocus")]
     if truth is not None:
@@ -73,16 +78,17 @@ def plot_extraction(result, truth=None, show=True):
                       + f"\n\n(underfocus: C1 = {truth['vectors'][1][0]:.1e} m)"
                       + f"\n\nmax |extracted - truth| / max truth:\n  over  {truth['error_over']:.1e}\n  under {truth['error_under']:.1e}",
                       family="monospace", fontsize=8.5, va="center", transform=ax[0, 3].transAxes)
-    k = n // 2
+    k = len(result["psf_under"]) // 2                                          # PSF centre (the PSFs are psf_size x psf_size)
     big = np.argwhere(np.abs(result["psf_under"]) > np.abs(result["psf_under"]).max() * 1e-3)
-    h = min(k, int(np.abs(big - k).max()) + 3) if len(big) else k             # zoom on the PSF
+    h = min(k - 1, int(np.abs(big - k).max()) + 3) if len(big) else k - 1     # zoom on the PSF
     for a, (psf, title) in zip(ax[1], panels):
         hn = h * result["pixel_size"] * 1e9
         a.imshow(psf[k - h:k + h + 1, k - h:k + h + 1], cmap="inferno", origin="lower", extent=(-hn, hn, -hn, hn))
         a.set_title(title); a.set_xlabel("x [nm]")
     for a in ax[1, len(panels):]:
         a.axis("off")
-    fig.suptitle(f"PSF = I / S from image and sample only  ·  {Path(result['source']).name}")
+    fig.suptitle(f"PSF = I / S from image and sample only  ·  image {n} x {n} px, PSF {len(result['psf_under'])} x "
+                 f"{len(result['psf_under'])} px, {result['pixel_size'] * 1e9:.2g} nm/px  ·  {Path(result['source']).name}")
     if show:
         plt.show()
     return fig

@@ -19,7 +19,7 @@ c = 299792458                           # Speed of light [m/s]
 electron_mass = 9.10938356e-31          # Electron mass [kg]
 
 # Fixed defocus series: every aberration vector is imaged at these two C1 values (over- and underfocus, no focused image)
-defocus_values = np.array([2e-6, -2e-6])            # C1 [m]: +5 um, -5 um
+defocus_values = np.array([5e-6, -5e-6])            # C1 [m]: +5 um, -5 um
 
 # Full aberration vector order: [C1, A1r, A1i, B2r, B2i, A2r, A2i, C3, A3r, A3i]   (C3 comes before A3)
 vector_labels = ["C1", "A1r", "A1i", "B2r", "B2i", "A2r", "A2i", "C3", "A3r", "A3i"]
