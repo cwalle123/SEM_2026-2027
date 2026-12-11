@@ -10,6 +10,7 @@ Simulates wave-optical point spread functions (PSFs) of an SEM electron probe fr
 | `psf_viewer.py`           | Computes a single PSF from one aberration vector and plots the PSF intensity to see what it looks like.  |
 | `generate_psf_dataset.py` | Makes training data: random aberration vectors with 3 set C1 + their images → `Data/psf_<k>coef_….npz`. **NEW GRID METHOD HERE:** also makes grid data on the fly for the CNN, without saving anything (see [Grid dataset](#new-grid-method-here-grid-dataset-made-on-the-fly-nothing-saved)). |
 | `Data/`                   | Output folder for the dataset and the preview images.                                                    |
+| `replicate_noah.py`       | Noah's method from the report: overfocus / underfocus PSFs from SEM images in `figures/` (Tukey window, Wiener ratio Eq. 9, contour), PSFs generated with `WavePSF0.py` (Eq. 13), and the aberration vector from the CNN of iteration 6. Runs clean for now (no noise, no blur, `w_c = 0`). `python replicate_noah.py`: one random aberration vector applied to the droplet sample, PSFs computed from the images, CNN prediction, true vs predicted and the errors as in `Pipeline/V1/main.py`. `--evaluate N` for N vectors, `--figures` for the images in `figures/`. See the top of the file and `figures/README.md` (incl. the TODO). |
 
 ## How the PSF is calculated
 
