@@ -1,3 +1,5 @@
+#%%
+
 # External imports
 import sys
 import warnings
@@ -17,11 +19,11 @@ from generate_psf_dataset import (PSFGenerator, TorchPSFGenerator, aberration_fu
 # Example aberration coefficients for testing, order [A1r, A1i, B2r, B2i, A2r, A2i, C3, A3r, A3i] (same as aberration_labels).
 # There is no C1 here: like in the training data, C1 is set by the defocus channels (cnn_defocus).
 # Keep the values inside aberration_bounds, otherwise the CNN is asked about PSFs it never saw during training.
-a1r = 0;      a1i = 0;      # astigmatism            (e-8)
-b2r = 0;      b2i = 0;      # coma                   (e-6)
-a2r = 15e-6;  a2i = 10e-6;  # 3-fold astigmatism     (e-6)
-c3  = 1e-3                  # spherical aberration   (e-3), always > 0 in the training data
-a3r = 0;      a3i = 0;      # 4-fold astigmatism     (e-4)
+a1r = 10e-8;      a1i = 10e-8;      # astigmatism            (e-8)
+b2r = 0e-6;      b2i = 0e-6;      # coma                   (e-6)
+a2r = 0e-6;  a2i = 0e-6;  # 3-fold astigmatism     (e-6)
+c3  = 0e-3                  # spherical aberration   (e-3), always > 0 in the training data
+a3r = 0e-4;      a3i = 0;      # 4-fold astigmatism     (e-4)
 example_aberration_vector = np.array([a1r, a1i, b2r, b2i, a2r, a2i, c3, a3r, a3i])   # order: C3 comes before A3
 
 V = 30000                                   # Voltage [V]
@@ -168,8 +170,19 @@ def plot_cnn_input(cnn_input, aber, defocus=cnn_defocus, alpha=20e-3, pixel_size
 
 def main():
     """This functions runs everything from this file"""
-    cnn_input = make_aberration_psf_nostd([example_aberration_vector])
-    print(np.shape(cnn_input))
-    print(cnn_input)
+    def_example=6e-6
+    cnn_input = make_aberration_psf_nostd(example_aberration_vector,defocus=np.array([def_example,-def_example]),out_size=128)
+    #print(np.shape(cnn_input))
+    #print(cnn_input)
+
+    plt.subplot(121)
+    plt.imshow(cnn_input[0,0])
+    plt.subplot(122)
+    plt.imshow(cnn_input[0,1])
+
+    plt.show()
+
+
 if __name__ == "__main__":
     main() # makes sure this only runs if you run *this* file, not if this file is imported somewhere else
+

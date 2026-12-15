@@ -1,4 +1,4 @@
-
+#%%
 import sys
 import torch
 import numpy as np
@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import tqdm
 from pathlib import Path
 import os
+from Helpers_CNN import *
 
 #In order t consider the PSF function packages:
 Base_Directory=Path(__file__).resolve().parent.parent #gets the git root to access other folders
@@ -30,23 +31,24 @@ indices_of_interest=[0,1] #Selects the images of onterest taken of the same PSF 
 ###Functionalities
 
 train=False #To determine weights and saves the parameters
-evaluation_mode=True #Loads parameters and used for model inference
+evaluation_mode=False #Loads parameters and used for model inference
 
 #Related to any analysis, all saved in the treined CNN analysis folder
 dataset_analysis_mode=False #Used for evaluation of the dataset fed into the CNN
 CNN_analysis_mode=False #Used to analise feature maps of the CNN and receptive field study
-valanalysis=True
-lossplot= True
+valanalysis=False
+lossplot= False
+
 ###Validation analyis quick inputs
 
 autosave=True #keeps images
 singleanalysis=True #For a single aberration vector to check
 
-a1r = 20e-8;      a1i = 0;            # astigmatism            (e-8)
-b2r = 2e-6;      b2i = 0;            # coma                   (e-6)
-a2r = 3e-6;  a2i = 1e-6;          # 3-fold astigmatism     (e-6)
-c3  = 3e-3                        # spherical aberration   (e-3)
-a3r = 200e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
+a1r = 0.10e-6;      a1i = -1e-6;            # astigmatism            (e-8)
+b2r = -58e-6;      b2i = 26e-6;            # coma                   (e-6)
+a2r = 52e-6;  a2i = 57e-6;          # 3-fold astigmatism     (e-6)
+c3  = 18e-3                        # spherical aberration   (e-3)
+a3r = 0e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
 
 validation_analysis_vector=np.array([a1r, a1i, b2r, b2i, a2r, a2i, c3, a3r, a3i]) #Same structure as the PSF analysis
 
@@ -132,31 +134,7 @@ class CNN(torch.nn.Module):
         return temp #This is what we want
     
     
-#Misc definitions for generating PSF
 
-def load_dataset(file_name):
-    """Loads a dataset made by generate_psf_dataset_NEW.py and checks it has the 2 channels and the c / (high - low) labels this CNN expects."""
-    dataset=np.load(f'{data_folder}/{file_name}')
-    if dataset["images"].shape[1]!=n_in_channels or not np.allclose(dataset["defocus_values"],psf_gen.defocus_values):
-        raise ValueError(f"{file_name} has defocus channels {dataset['defocus_values']}, expected {psf_gen.defocus_values}: "
-                         "it was made with the old generator, regenerate it with generate_psf_dataset_NEW.py")
-    return dataset
-
-def make_cnn_input(aber):
-    """Aberration coefficients [A1r, ..., A3i] [m] -> unstandardised CNN input (1, n_in_channels, image_size, image_size) float32 tensor,
-    made exactly like the dataset images (same generator, same defocus channels, same crop and binning)."""
-    aber=np.asarray(aber,dtype=float)
-    outside=(aber<psf_gen.aberration_bounds[:,0])|(aber>psf_gen.aberration_bounds[:,1])
-    if outside.any():
-        print(f"Warning: {[l for l,o in zip(psf_gen.aberration_labels,outside) if o]} outside the training bounds, the CNN never saw such PSFs")
-    vectors=psf_gen.sets_from_shared(aber[None,:])[0] #(n_in_channels, 10): one full vector per defocus channel
-    generator=psf_gen.PSFGenerator(psf_gen.V,20e-3,150e-12,3072,1152)
-    images=np.stack([psf_gen.bin_image(generator(v),image_size) for v in vectors]).astype(np.float32)
-    return torch.from_numpy(images[None])
-
-def labels_to_meters(labels,ranges):
-    """Network output / labels -> coefficients [m]: labels * (high - low), the inverse of the generator's labels = c / (high - low)."""
-    return labels*(ranges[:,1]-ranges[:,0])
 
 
 ###Creation of the CNN object instance
@@ -349,7 +327,7 @@ if evaluation_mode:
     sigma=model_data["images_std"] #For scaling the input
     
     #Loading of dataset for evalutaion
-
+    
     dataset=load_dataset(file_name)
     images=dataset["images"] #Only the 2 defocus channels
     images=torch.tensor(images/sigma).to(torch.float32) #Range from 0,10, to attain the normalised dataset used for training and also makes is suitable format (pytorch used 32bit by default)
@@ -390,11 +368,14 @@ if evaluation_mode:
 
 
 
-        input=make_cnn_input(validation_analysis_vector) #Size should be correct, (1,2,128,128) for the resolutions studied
+        input=make_cnn_input(validation_analysis_vector,image_size) #Size should be correct, (1,2,128,128) for the resolutions studied
         input=input/sigma #Normalise
         out=(model(input))[0]
 
-        out=labels_to_meters(out,ranges).detach().numpy() # To bring it back to the correct units
+        #Jjust to bring back to numpy before de-normalising
+        out=out.detach().numpy()
+        ranges=ranges.detach().numpy()
+        out=labels_to_meters(out,ranges) # To bring it back to the correct units
         ref=validation_analysis_vector
 
         reconstruction=make_cnn_input(out)/sigma #Recreated PSF w predicted coeffs for the same through focus
@@ -514,7 +495,7 @@ if evaluation_mode:
 if dataset_analysis_mode:
     #Used for aspects of the dataset imported
 
-    idx=200 #Index of PSF to analyse
+    idx=2998 #Index of PSF to analyse
 
 
     dataset=load_dataset(file_name)
@@ -536,5 +517,4 @@ if dataset_analysis_mode:
     plt.show()
 
 
-
-
+    
