@@ -10,6 +10,8 @@ Simulates wave-optical point spread functions (PSFs) of an SEM electron probe fr
 | `psf_viewer.py`           | Computes a single PSF from one aberration vector and plots the PSF intensity to see what it looks like.  |
 | `generate_psf_dataset.py` | Makes training data: random aberration vectors with 3 set C1 + their images → `Data/psf_<k>coef_….npz`. **NEW GRID METHOD HERE:** also makes grid data on the fly for the CNN, without saving anything (see [Grid dataset](#new-grid-method-here-grid-dataset-made-on-the-fly-nothing-saved)). |
 | `Data/`                   | Output folder for the dataset and the preview images.                                                    |
+| `generate_psf_dataset_NEW.py` | The current training data (CNN iterations 3–6): channels C1 = +5 µm and −5 µm, every PSF in the same fixed window of 128 × 128 px of 2.7 nm (345.6 nm wide). |
+| `generate_psf_dataset_UNZOOMED.py` | The same PSFs, each saved whole at its own size with a fixed 0.9615 nm per pixel (500 nm = 520 px). Every run also saves them rescaled to 128 × 128 px, ready for the CNN. See [Unzoomed dataset](#unzoomed-dataset-every-psf-whole-at-its-own-size). |
 | `replicate_noah.py`       | Noah's method from the report: overfocus / underfocus PSFs from SEM images in `figures/` (Tukey window, Wiener ratio Eq. 9, contour), PSFs generated with `WavePSF0.py` (Eq. 13), and the aberration vector from the CNN of iteration 6. Runs clean for now (no noise, no blur, `w_c = 0`). `python replicate_noah.py`: one random aberration vector applied to the droplet sample, PSFs computed from the images, CNN prediction, true vs predicted and the errors as in `Pipeline/V1/main.py`. `--evaluate N` for N vectors, `--figures` for the images in `figures/`. See the top of the file and `figures/README.md` (incl. the TODO). |
 
 ## How the PSF is calculated
@@ -242,6 +244,66 @@ The CNN in `ConvolutionalNeural_Net_Iter.2` does not use this yet. It still load
 | `device`, `out_device`                                  | Where the PSFs are computed (`"auto"` = GPU if available) and where the returned tensors go (default `"cpu"`)                                |
 
 The images and labels come back as float32 PyTorch tensors. They are scaled the same way as the `images` and `labels` in the saved `.npz` files.
+
+## Unzoomed dataset: every PSF whole, at its own size
+
+In the fixed-window data (`generate_psf_dataset_NEW.py`), every image is the same 345.6 nm window. A small PSF covers only a few pixels in the middle, and a PSF larger than the window is cut off. In the unzoomed data, every PSF is shown whole and fills about 80 % of its image.
+
+Everything is in `generate_psf_dataset_UNZOOMED.py`. Every run saves two datasets in `Data (V2 format)/`:
+
+| Dataset | File | Use |
+|---------|------|-----|
+| Original | `psf_9coef_A1-B2-A2-C3-A3_unzoomed_original_n3000.npz` | Every PSF at its own size, to keep the real scale |
+| Rescaled for the CNN | `psf_9coef_A1-B2-A2-C3-A3_unzoomed_rescaled_for_CNN_n3000.npz` | Every PSF 128 × 128 px: **this one goes into the CNN** |
+
+- **Original** (part 1 of the code, ~2 GB): the PSF is made with the same generator as the training data, with a fixed **0.9615 nm per pixel** (computed at 160 pm, summed per 6 × 6). A square frame is put around the full PSF (from the image only, so it also works on real extracted PSFs) and that frame is saved **at its own number of pixels**. The size of the PSF is kept, but the CNN can't load images of different sizes.
+- **Rescaled for the CNN** (part 2 of the code, ~360 MB): every original PSF rescaled to **128 × 128 px**. Each new pixel gets the light of the area it covers, so the total intensity is kept and nothing is smoothed or invented: a small PSF stays visibly blocky (its real resolution), a large one is averaged down.
+
+From another script:
+
+```python
+from generate_psf_dataset_UNZOOMED import generate_training_dataset, rescale_dataset_for_cnn
+generate_training_dataset(n_samples=3000, n_coefficients=9)                         # saves both datasets
+rescale_dataset_for_cnn("psf_9coef_A1-B2-A2-C3-A3_unzoomed_original_n3000.npz")     # only have the original: rescale it
+```
+
+It works exactly like `generate_psf_dataset_NEW.py`: the same arguments (only `crop`, `pixel_size` and `n` are replaced by `measured_pixel`), the same random coefficients and train/val/test split for the same seed (sample *i* is the same aberration vector in both datasets), caching and resuming, CPU workers and GPU batches. The FFT size is picked automatically (3072 for every PSF at C1 = ±5 µm).
+
+Typical original PSF sizes (defocus only): C1 = 0 → 4 px, 0.25 µm → 15 px, 1 µm → 53 px, 5 µm → 262 px. The random 9-coefficient sets at ±5 µm are about 230–360 px. For smaller PSFs, use a smaller defocus, e.g. `defocus=np.array([1e-6, -1e-6])`; that gets its own file name.
+
+### Using the rescaled dataset in the CNN
+
+It has exactly the fields of a `generate_psf_dataset_NEW.py` dataset, with `images` (N, 2, 128, 128) float32. In e.g. `ConvolutionalNeural_Net_Iter.6/CNN_iteration_6_Through_Focus.py`, only the file name changes:
+
+```python
+file_name = "psf_9coef_A1-B2-A2-C3-A3_unzoomed_rescaled_for_CNN_n3000.npz"
+```
+
+The 128 × 128 images no longer show the size of the PSF, so it is saved along: `psf_size`, `psf_width` and `psf_frame` (see below), plus `image_pixel` (N, 2), the metres per pixel of every rescaled image (`psf_width / 128`).
+
+The trained iteration 6 weights learned the fixed-window images. You can first test them on this data (`evaluation_mode`), then train a new model version on it (new `model_name`).
+
+### Reading the original dataset
+
+The same fields as the fixed-window datasets, but no `images`. Instead:
+
+| Key | Shape | Contents |
+|-----|-------|----------|
+| `psf_pixels`, `psf_offset` | (total,), (N, 2) | All PSFs one after the other. Read them with `load_unzoomed_psfs` |
+| `psf_size` | (N, 2) | Width of every PSF image in pixels: **the size of the PSF** |
+| `psf_width` | (N, 2) | The same in metres (`psf_size × binned_pixel_size`) |
+| `psf_frame` | (N, 2, 4) | Edges x0, x1, y0, y1 of every PSF image [m], 0 = optical axis |
+| `binned_pixel_size` | scalar | 0.9615 nm, the same for every PSF |
+
+```python
+from generate_psf_dataset_UNZOOMED import load_unzoomed_psfs
+fields, psfs = load_unzoomed_psfs("Data (V2 format)/psf_9coef_A1-B2-A2-C3-A3_unzoomed_original_n3000.npz")
+psf = psfs[0][1]                 # sample 0, channel C1 = -5 µm: a psf_size x psf_size array
+```
+
+### Single PSFs
+
+A PSF of any size, e.g. extracted from a real SEM image, goes through the same two parts: `crop_psf` and then `rescale_psf`. For a single aberration vector, `make_cnn_input(aber)` does both, like `make_cnn_input` in `Helpers_CNN.py` does for the fixed window. The on-the-fly `GridPSFDataset` / `grid_datasets` in this file also give rescaled images, since they save nothing.
 
 ## To do
 
