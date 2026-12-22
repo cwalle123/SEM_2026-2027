@@ -12,6 +12,7 @@ from matplotlib.colors import LogNorm
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from generate_psf_dataset import (PSFGenerator, TorchPSFGenerator, aberration_function, aberration_bounds, aberration_labels,
                                   bin_image, cuda_available, defocus_values, electron_wavelength, sets_from_shared)
+from generate_psf_dataset_UNZOOMED import UnzoomedPSFGenerator, check_energy, grid_size, measured_pixel, rescale_psf
 
 ##################################################################################################################################################################################################################
 """Constants"""
@@ -117,6 +118,17 @@ def make_aberration_psf_nostd(aber, defocus=cnn_defocus, device="auto",
     images = binned[None]                        # (1, C, H, W) float32, standardized like in the CNN script
     return torch.from_numpy(images).to(torch.float32)  #So then to the right outout format, in this case with no standarisation
 
+def make_unzoomed_psf(aber, defocus=cnn_defocus, device="auto", voltage=V, alpha=20e-3, out_size=128):
+    """Aberration coefficients [m] -> the PSFs as in the UNZOOMED dataset (generate_psf_dataset_UNZOOMED.py), one per defocus channel:
+      images (C, out_size, out_size) float32   -> every PSF whole, rescaled for the CNN (not standardised)
+      sizes  (C,)                              -> size of each PSF before rescaling [px of 0.9615 nm]
+      frames (C, 4)                            -> edges x0, x1, y0, y1 of each image [m], 0 = optical axis"""
+    vectors = sets_from_shared(shared_coefficients(aber)[None, :], defocus)[0]                  # (C, 10): one full vector per channel
+    if device == "auto":
+        device = "cuda" if cuda_available() else "cpu"
+    psfs, frames, energy = UnzoomedPSFGenerator(voltage, alpha, measured_pixel, grid_size(vectors, alpha), device)(vectors)
+    check_energy(energy, psfs)
+    return np.stack([rescale_psf(psf, out_size) for psf in psfs]), np.array([len(psf) for psf in psfs]), frames
 
 def pupil_phases(aber, defocus=cnn_defocus, voltage=V, alpha=20e-3, n_points=401):
     """Pupil phase 2pi/lambda * phi [rad] per defocus channel on a square grid just around the aperture (NaN outside), for plotting only."""
@@ -165,22 +177,34 @@ def plot_cnn_input(cnn_input, aber, defocus=cnn_defocus, alpha=20e-3, pixel_size
     plt.tight_layout()
     plt.show()
 
+def plot_unzoomed_vs_original(aber, defocus=cnn_defocus, pixel_size=150e-12, crop=1152, out_size=128):
+    """One row per defocus channel. Left: the PSF as in the UNZOOMED dataset (whole PSF, its own window).
+    Right: the same PSF as in the original dataset (fixed window of 2*crop*pixel_size = 345.6 nm). Both are the 128 x 128 images the CNN gets."""
+    unzoomed, sizes, frames = make_unzoomed_psf(aber, defocus, out_size=out_size)
+    original = make_aberration_psf_nostd(aber, defocus, pixel_size=pixel_size, crop=crop, out_size=out_size)[0].numpy()
+    half = crop * pixel_size * 1e9                                            # half width of the fixed window [nm]
+
+    fig, axes = plt.subplots(len(defocus), 2, figsize=(12, 5.5 * len(defocus)), squeeze=False)
+    for (left, right), c1, new, size, frame, old in zip(axes, defocus, unzoomed, sizes, frames, original):
+        im1 = left.imshow(new, origin="lower", extent=frame * 1e9, cmap="inferno", interpolation="nearest")
+        left.set_title(f"Unzoomed, C1 = {c1 * 1e6:+g} µm\nwindow {size * measured_pixel * 1e9:.0f} nm ({size} px, rescaled to {out_size} px)")
+        im2 = right.imshow(old, origin="lower", extent=[-half, half, -half, half], cmap="inferno", interpolation="nearest")
+        right.set_title(f"Original, C1 = {c1 * 1e6:+g} µm\nfixed window {2 * half:.1f} nm ({out_size} px)")
+        for ax, im in ((left, im1), (right, im2)):
+            ax.set_xlabel("x [nm]"); ax.set_ylabel("y [nm]")
+            fig.colorbar(im, ax=ax, shrink=0.85, label="Intensity per pixel")
+
+    plt.tight_layout()
+    plt.show()
+
 ##############################################################################################
 """"Run this file"""
 
 def main():
     """This functions runs everything from this file"""
-    def_example=6e-6
-    cnn_input = make_aberration_psf_nostd(example_aberration_vector,defocus=np.array([def_example,-def_example]),out_size=128)
-    #print(np.shape(cnn_input))
-    #print(cnn_input)
-
-    plt.subplot(121)
-    plt.imshow(cnn_input[0,0])
-    plt.subplot(122)
-    plt.imshow(cnn_input[0,1])
-
-    plt.show()
+    def_example=1e-6
+    # Left: unzoomed dataset, right: original dataset. Change the coefficients at the top of this file, or the defocus (C1) here.
+    plot_unzoomed_vs_original(example_aberration_vector, defocus=np.array([def_example, -def_example]))
 
 
 if __name__ == "__main__":

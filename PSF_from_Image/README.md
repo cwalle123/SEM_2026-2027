@@ -7,7 +7,7 @@ Simulates wave-optical point spread functions (PSFs) of an SEM electron probe fr
 | File                      | What it does                                                                                             |
 |---------------------------|----------------------------------------------------------------------------------------------------------|
 | `WavePSF0.py`             | The old PSF script from Noah, kept as the reference for the wave-optical PSF calculation                 |
-| `psf_viewer.py`           | Computes a single PSF from one aberration vector and plots the PSF intensity to see what it looks like.  |
+| `psf_viewer.py`           | Only for viewing: plots the PSFs of one aberration vector, on the left as in the unzoomed dataset and on the right as in the original (fixed-window) dataset. |
 | `generate_psf_dataset.py` | Makes training data: random aberration vectors with 3 set C1 + their images → `Data/psf_<k>coef_….npz`. **NEW GRID METHOD HERE:** also makes grid data on the fly for the CNN, without saving anything (see [Grid dataset](#new-grid-method-here-grid-dataset-made-on-the-fly-nothing-saved)). |
 | `Data/`                   | Output folder for the dataset and the preview images.                                                    |
 | `generate_psf_dataset_NEW.py` | The current training data (CNN iterations 3–6): channels C1 = +5 µm and −5 µm, every PSF in the same fixed window of 128 × 128 px of 2.7 nm (345.6 nm wide). |
@@ -54,7 +54,7 @@ Round aberrations (C1, C3) only have a size. The others also have a direction, s
 python psf_viewer.py
 ```
 
-This plots the PSF for `example_abberation_vector` at the top of the file (by default 0.5 µm defocus plus 10 µm three-fold astigmatism). Change the values there to try other aberrations. In `main()` you can also change the voltage, α, pixel size, grid size `n`, and the plotted window `crop`.
+This plots the PSFs of `example_aberration_vector` (set at the top of the file), one row per defocus C1. Left: the PSF as in the unzoomed dataset. Right: the same PSF as in the original dataset, in the fixed 345.6 nm window. Both are the 128 × 128 images the CNN gets. Change the coefficients at the top to try other aberrations, and `def_example` in `main()` for another defocus (default ±6 µm; the datasets use ±5 µm).
 
 ## Generating the training dataset
 
