@@ -1,14 +1,17 @@
-# CNN iteration 6
+# CNN iteration 7
 
-This iteration keeps a similar structure to the iter.3 but with a clearer, more correct strcucture. The structure is then:
+This iteration keeps the same general structure that worked in iter.6 EXCEPT now we feed as training data any PSF with "arbitrary" Cdfs.
+
 
 
 <details>
-<summary>Genral structure of iter. 6</summary>
+<summary>Genral structure of iter. 7</summary>
 
   
 
 ```ruby
+tot_pool_reduction=max_pool_1**2 * max_pool_2**2
+
 class CNN(torch.nn.Module):
    
     def __init__(self):
@@ -26,6 +29,8 @@ class CNN(torch.nn.Module):
     def forward(self,x):
 
         #For forward pass
+        
+        
         x=self.conv_pass_1(x)
         x=self.conv_pass_2(x)
         x=self.dense(x)
@@ -39,13 +44,21 @@ class CNN(torch.nn.Module):
         #temp=self.conv_pass_1[3](temp) #Second feature map 
 
         return temp #This is what we want
+    
 ```
 </details>
 
 ## Iter. 6 V1
 
-As of 3-12-2026 it has been trained to a validation error of 0.00048 after about 5.5k epochs and 10 hours of training. The structure is defined as sutch:
-It is though that limitations as of now are not due to model complexity but rather resolution llimits, will analyse other higher resolutions PSFs  proove this right For the next versions
+(range fom 4-15 microns) re-scaled to be 128x128 with torchvision's antialiasing. Much worse generalisation performance is seen with training results on a set of 1500 PSFs:
+
+```
+Current epoch: 9990
+Training_loss=0.0005280238692648709
+Validation_loss=0.04209287837147713
+100%|██████████████████████████████████████████████████████████████████████████████████████████████████████████████| 10000/10000 [8:16:48<00:00,  2.98s/it]
+```
+
 
 ```ruby
 
