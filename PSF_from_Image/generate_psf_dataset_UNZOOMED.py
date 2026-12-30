@@ -9,6 +9,9 @@ import warnings
 from pathlib import Path
 import numpy as np
 import matplotlib.pyplot as plt
+import torchvision.transforms.functional as T
+import torch
+
 # Internal imports: the PSF physics, coefficient ranges, random vectors and grid logic are the ones of generate_psf_dataset_NEW.py.
 # Everything is imported by name, so this file can replace it 1:1 in the CNN scripts:  import generate_psf_dataset_UNZOOMED as psf_gen
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -332,12 +335,24 @@ def generate_training_dataset(n_samples, n_coefficients=9, out_size=128, voltage
 def rescale_psf(psf, out_size=128):
     """Square PSF image of any size (w x w) -> out_size x out_size float32 with the same total intensity.
     Every new pixel gets the light of the part of the old image it covers (area weighting): no interpolation or smoothing."""
-    w = len(psf)
-    old = np.arange(w + 1) / w                                                  # old pixel edges, image width = 1
-    new = np.arange(out_size + 1) / out_size
-    shared = np.minimum(new[1:, None], old[None, 1:]) - np.maximum(new[:-1, None], old[None, :-1])
-    weights = np.clip(shared, 0, None) * w                                      # fraction of old pixel j that lies in new pixel i
-    return (weights @ np.asarray(psf, dtype=np.float64) @ weights.T).astype(np.float32)
+    # w = len(psf)
+    # old = np.arange(w + 1) / w                                                  # old pixel edges, image width = 1
+    # new = np.arange(out_size + 1) / out_size
+    # shared = np.minimu<(new[1:, None], old[None, 1:]) - np.maximum(new[:-1, None], old[None, :-1])
+    # weights = np.clip(shared, 0, None) * w                                      # fraction of old pixel j that lies in new pixel i
+
+
+    #Using antialiasing and no re-normalisation:
+    w=len(psf)
+    psf=torch.from_numpy(psf).resize(1,w,w) 
+
+    #Uses antialiasing... better for the model when downscaling, I used the torch.tensor here as they expect a shape (...,H,W)
+
+    psf= T.resize(psf,size=(out_size,out_size),antialias=True)
+
+    out= psf.numpy() 
+
+    return out.astype(np.float32) #Manages so we get the right format (np.float 32)
 
 def rescaled_name(filename):
     """psf_..._unzoomed_original_n3000.npz -> psf_..._unzoomed_rescaled_for_CNN_n3000.npz (added at the end for a filename without "_original")."""
@@ -464,7 +479,7 @@ def main():
     #     psf_9coef_A1-B2-A2-C3-A3_unzoomed_original_n3000.npz            every PSF at its own size
     #     psf_9coef_A1-B2-A2-C3-A3_unzoomed_rescaled_for_CNN_n3000.npz    every PSF 128 x 128 px: use this one as file_name in the CNN
     if make_random:
-        generate_training_dataset(n_samples=3000, n_coefficients=9)
+        generate_training_dataset(n_samples=30, n_coefficients=9)
 
     # Only have the original dataset? Then rescale it without computing the PSFs again:
     #     rescale_dataset_for_cnn("psf_9coef_A1-B2-A2-C3-A3_unzoomed_original_n3000.npz")

@@ -34,7 +34,7 @@ train=False #To determine weights and saves the parameters
 evaluation_mode=False #Loads parameters and used for model inference
 
 #Related to any analysis, all saved in the treined CNN analysis folder
-dataset_analysis_mode=False #Used for evaluation of the dataset fed into the CNN
+dataset_analysis_mode=True #Used for evaluation of the dataset fed into the CNN
 CNN_analysis_mode=False #Used to analise feature maps of the CNN and receptive field study
 valanalysis=False
 lossplot= False
@@ -42,13 +42,15 @@ lossplot= False
 ###Validation analyis quick inputs
 
 autosave=True #keeps images
-singleanalysis=True #For a single aberration vector to check
+singleanalysis=False #For a single aberration vector to check
 
-a1r = 0.10e-6;      a1i = -1e-6;            # astigmatism            (e-8)
-b2r = -58e-6;      b2i = 26e-6;            # coma                   (e-6)
-a2r = 52e-6;  a2i = 57e-6;          # 3-fold astigmatism     (e-6)
-c3  = 18e-3                        # spherical aberration   (e-3)
-a3r = 0e-6;      a3i = 0e-6;      # 4-fold astigmatism     (e-4)
+a1r = 1e-8;      a1i = 2e-8;            # astigmatism            (e-8)
+b2r = 4e-6;      b2i = 1e-6;            # coma                   (e-6)
+a2r = 11e-6;  a2i = 1e-6;          # 3-fold astigmatism     (e-6)
+c3  = 4e-3                        # spherical aberration   (e-3)
+a3r = 30e-6;      a3i = 40e-6;      # 4-fold astigmatism     (e-4)
+
+Cdf=5e-6 #Defocus coefficient (absolute values as we use the through focus series for that Cdf)
 
 validation_analysis_vector=np.array([a1r, a1i, b2r, b2i, a2r, a2i, c3, a3r, a3i]) #Same structure as the PSF analysis
 
@@ -119,6 +121,8 @@ class CNN(torch.nn.Module):
     def forward(self,x):
 
         #For forward pass
+        
+        
         x=self.conv_pass_1(x)
         x=self.conv_pass_2(x)
         x=self.dense(x)
@@ -180,7 +184,8 @@ if train:
 
     #Acces the data and get what is relevant for training. It becomes easier to do the split here, so the indexes geerated from the file will for now be ingored
     
-    dataset=load_dataset(file_name)
+    dataset=load_dataset(file_name,data_folder)
+
 
     images=dataset["images"] #Already only the 2 defocus channels (+5 um, -5 um), no selection needed
     images_std=np.std(images) #In order to standarise
@@ -328,7 +333,7 @@ if evaluation_mode:
     
     #Loading of dataset for evalutaion
     
-    dataset=load_dataset(file_name)
+    dataset=load_dataset(file_name,data_folder)
     images=dataset["images"] #Only the 2 defocus channels
     images=torch.tensor(images/sigma).to(torch.float32) #Range from 0,10, to attain the normalised dataset used for training and also makes is suitable format (pytorch used 32bit by default)
     vectors=torch.tensor(dataset["labels"]).to(torch.float32)
@@ -360,7 +365,7 @@ if evaluation_mode:
         plt.xlabel("Sample index")
         plt.ylabel("Mean of relative error vector")
       
-        plt.savefig(f'ConvolutionalNeural_Net_Iter.6/Trained_Models/{model_name}/Analysis/{model_name}_valanalysis.png')
+        plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.6/Trained_Models/{model_name}/Analysis/{model_name}_valanalysis.png')
         plt.show()
      
 
@@ -368,17 +373,23 @@ if evaluation_mode:
 
 
 
-        input=make_cnn_input(validation_analysis_vector,image_size) #Size should be correct, (1,2,128,128) for the resolutions studied
+        #input=make_cnn_input(validation_analysis_vector,image_size) #Size should be correct, (1,2,,) for the resolutions studied
+        
+        input=make_cnn_input(validation_analysis_vector)
+        
         input=input/sigma #Normalise
         out=(model(input))[0]
 
-        #Jjust to bring back to numpy before de-normalising
+        #Just to bring back to numpy before de-normalising
         out=out.detach().numpy()
         ranges=ranges.detach().numpy()
         out=labels_to_meters(out,ranges) # To bring it back to the correct units
         ref=validation_analysis_vector
 
+        out=np.reshape(np.array(out),(-1))
+       
         reconstruction=make_cnn_input(out)/sigma #Recreated PSF w predicted coeffs for the same through focus
+        
         err_image=np.abs(input-reconstruction)
     
         
@@ -409,7 +420,7 @@ if evaluation_mode:
         plt.bar(x,(out-ref)/ref*100,width=0.2)
         plt.ylabel("Relative error [%]")
         
-        plt.savefig(f'ConvolutionalNeural_Net_Iter.6/Analysis/{model_name}_{validation_analysis_vector}_1.png')
+        plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.6/Analysis/{model_name}_{validation_analysis_vector}_1.png')
         plt.show()
         
         
@@ -458,7 +469,7 @@ if evaluation_mode:
         fig.text(0.5, 0.04,
                 f"{'':6}{fmt_labels(vector_values_labels, width)}\n" f"Real. {fmt(ref, width)}\n" f"Pred. {fmt(out, width)}", ha="center", family="monospace", multialignment="left")
         
-        plt.savefig(f'ConvolutionalNeural_Net_Iter.6/Analysis/{model_name}_{validation_analysis_vector}_2.png')
+        plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.6/Analysis/{model_name}_{validation_analysis_vector}_2.png')
     
         plt.show()
 
@@ -475,7 +486,7 @@ if evaluation_mode:
         for i,channel in enumerate(x[0]): #will save all channels
             print(i)
             plt.imshow(channel,cmap="Greys")
-            plt.savefig(f'ConvolutionalNeural_Net_Iter.6/Trained_Models/{model_name}/Feature_maps/{model_name}_ch{i}.png')
+            plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.6/Trained_Models/{model_name}/Feature_maps/{model_name}_ch{i}.png')
 
         #Receptive field
 
@@ -487,7 +498,7 @@ if evaluation_mode:
         plt.plot(range(l),lossval,label="Validation losses")
         plt.plot(range(l),losstrain,label="Training losses")
         plt.legend()
-        plt.savefig(f'ConvolutionalNeural_Net_Iter.6/Trained_Models/{model_name}/Analysis/Plots_training.png')
+        plt.savefig(f'{Base_Directory}/ConvolutionalNeural_Net_Iter.6/Trained_Models/{model_name}/Analysis/Plots_training.png')
         plt.show()
 
 
@@ -498,7 +509,7 @@ if dataset_analysis_mode:
     idx=2998 #Index of PSF to analyse
 
 
-    dataset=load_dataset(file_name)
+    dataset=load_dataset(file_name,data_folder)
 
     images=dataset["images"] #Only the 2 defocus channels
     images=images/np.std(images)

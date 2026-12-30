@@ -20,11 +20,12 @@ from generate_psf_dataset_UNZOOMED import UnzoomedPSFGenerator, check_energy, gr
 # Example aberration coefficients for testing, order [A1r, A1i, B2r, B2i, A2r, A2i, C3, A3r, A3i] (same as aberration_labels).
 # There is no C1 here: like in the training data, C1 is set by the defocus channels (cnn_defocus).
 # Keep the values inside aberration_bounds, otherwise the CNN is asked about PSFs it never saw during training.
-a1r = 10e-8;      a1i = 10e-8;      # astigmatism            (e-8)
-b2r = 0e-6;      b2i = 0e-6;      # coma                   (e-6)
-a2r = 0e-6;  a2i = 0e-6;  # 3-fold astigmatism     (e-6)
-c3  = 0e-3                  # spherical aberration   (e-3), always > 0 in the training data
-a3r = 0e-4;      a3i = 0;      # 4-fold astigmatism     (e-4)
+a1r = 0.02e-6;      a1i = 0.7e-6;            # astigmatism            (e-8)
+b2r = 2e-6;      b2i = 1e-6;            # coma                   (e-6)
+a2r = 2e-6;  a2i = 0e-6;          # 3-fold astigmatism     (e-6)
+c3  = 1e-3                        # spherical aberration   (e-3)
+a3r = 3e-6;      a3i = 2e-6;      # 4-fold astigmatism     (e-4)
+cdf=5e-6                          #Defocus                 (e-6)
 example_aberration_vector = np.array([a1r, a1i, b2r, b2i, a2r, a2i, c3, a3r, a3i])   # order: C3 comes before A3
 
 V = 30000                                   # Voltage [V]
@@ -37,6 +38,8 @@ cnn_models_folder = Path(__file__).resolve().parent.parent / "ConvolutionalNeura
 
 ##################################################################################################################################################################################################################
 """Functions to generate the CNN input from aberration coefficients"""
+
+
 
 def load_images_std(model_name=cnn_model_name):
     """images_std (float32) the CNN divided its input by during training, from Trained_Models/<model_name>/model_data.npz."""
@@ -120,6 +123,7 @@ def make_aberration_psf_nostd(aber, defocus=cnn_defocus, device="auto",
 
 def make_unzoomed_psf(aber, defocus=cnn_defocus, device="auto", voltage=V, alpha=20e-3, out_size=128):
     """Aberration coefficients [m] -> the PSFs as in the UNZOOMED dataset (generate_psf_dataset_UNZOOMED.py), one per defocus channel:
+      unscaled images (C,whatever required,whatever required)  -> PSF pairs without resizing applied to them
       images (C, out_size, out_size) float32   -> every PSF whole, rescaled for the CNN (not standardised)
       sizes  (C,)                              -> size of each PSF before rescaling [px of 0.9615 nm]
       frames (C, 4)                            -> edges x0, x1, y0, y1 of each image [m], 0 = optical axis"""
@@ -127,8 +131,12 @@ def make_unzoomed_psf(aber, defocus=cnn_defocus, device="auto", voltage=V, alpha
     if device == "auto":
         device = "cuda" if cuda_available() else "cpu"
     psfs, frames, energy = UnzoomedPSFGenerator(voltage, alpha, measured_pixel, grid_size(vectors, alpha), device)(vectors)
+    
+    
     check_energy(energy, psfs)
-    return np.stack([rescale_psf(psf, out_size) for psf in psfs]), np.array([len(psf) for psf in psfs]), frames
+    return psfs, np.stack([rescale_psf(psf, out_size) for psf in psfs]), np.array([len(psf) for psf in psfs]), frames
+
+
 
 def pupil_phases(aber, defocus=cnn_defocus, voltage=V, alpha=20e-3, n_points=401):
     """Pupil phase 2pi/lambda * phi [rad] per defocus channel on a square grid just around the aperture (NaN outside), for plotting only."""
@@ -202,9 +210,20 @@ def plot_unzoomed_vs_original(aber, defocus=cnn_defocus, pixel_size=150e-12, cro
 
 def main():
     """This functions runs everything from this file"""
-    def_example=1e-6
+
+    def_example=8e-6
     # Left: unzoomed dataset, right: original dataset. Change the coefficients at the top of this file, or the defocus (C1) here.
-    plot_unzoomed_vs_original(example_aberration_vector, defocus=np.array([def_example, -def_example]))
+    img,a,b,c=make_unzoomed_psf(example_aberration_vector,[def_example,-def_example])
+    print(img)
+    
+    
+    plt.subplot(121)
+    plt.imshow(img[0])
+
+    plt.subplot(122)
+    plt.imshow(img[1])
+
+    plt.show()
 
 
 if __name__ == "__main__":
