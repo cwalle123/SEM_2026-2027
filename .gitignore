@@ -203,3 +203,5 @@ PSF_from_Image/Data (V2 format)/*.npz
 # Pipeline: runs saved by the page (Samples/<sample>/<vector>/), in every Pipeline version folder
 Pipeline/**/Samples/
 PSF_from_Image/Data_V3.npz
+ConvolutionalNeural_Net_Iter.7/Trained_Models/CNN_iteration_7_v1_9/model_data.npz
+ConvolutionalNeural_Net_Iter.7/Trained_Models/CNN_iteration_7_v1_9/CNN_iteration_7_v1_9.pth
